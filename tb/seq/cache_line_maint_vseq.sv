@@ -16,6 +16,32 @@ class cache_line_maint_vseq extends cache_base_vseq;
         super.new(name);
     endfunction
 
+    // Defect D7: an adaptor registers its launch, so it can sample busy low in
+    // the cycle a line invalidate is accepted and present a store in the next.
+    // The store then looks its line up while the invalidate is clearing it.
+    // Swept over the neighbouring cycles so the overlap cannot drift away.
+    task run_store_overlap(int unsigned gap);
+        bit [ADDR_WIDTH_P-1:0] word0 = ADDR_WIDTH_P'('h0600);
+        bit [ADDR_WIDTH_P-1:0] word1 = word0 + (DATA_WIDTH_P / 8);
+        string tag = $sformatf("line invalidate, store %0d cycle(s) later", gap);
+
+        data_write(word0, 'h1111, '1, {tag, ": seed lower word"});
+        data_write(word1, 'h2222, '1, {tag, ": seed upper word"});
+        wait_idle(tag);
+        fork
+            maint_cmd(.flush(0), .invalidate(0), .flush_line(0), .invalidate_line(1),
+                      .addr_valid(1), .addr(word0), .expect_error(0), .label(tag),
+                      .issue_while_busy(1), .pulse_only(1));
+            begin
+                repeat (gap) @(negedge vif.clk);
+                data_write(word0, 'h3333, 'h1, {tag, ": overlapping store"});
+            end
+        join
+        wait_idle(tag);
+        data_read(word1, {tag, ": the untouched word must survive"});
+        data_read(word0, {tag, ": the stored word"});
+    endtask
+
     task body();
         int unsigned reads_before;
 
@@ -46,6 +72,8 @@ class cache_line_maint_vseq extends cache_base_vseq;
         expect_memory_reads(reads_before, "line maintenance refill after line invalidate");
 
         wait_idle("line maintenance idle exit");
+
+        for (int unsigned gap = 0; gap < 4; gap++) run_store_overlap(gap);
     endtask
 
 endclass

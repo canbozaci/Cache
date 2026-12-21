@@ -49,6 +49,8 @@ module cache_wt_l2_check (
     logic                    saw_l1_store;
     logic                    saw_l2_write;
     logic [ADDR_WIDTH_P-1:0] wt_line;
+    logic [LINE_WIDTH_P/8-1:0] l2_be;
+    logic [LINE_WIDTH_P-1:0]   l2_din;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
@@ -64,7 +66,11 @@ module cache_wt_l2_check (
                 wt_line      <= l1d_addr >> LINE_SHIFT;
             end else begin
                 if (l1_store_write) saw_l1_store <= 1'b1;
-                if (l2_line_write && (l2_addr_p1 == wt_line)) saw_l2_write <= 1'b1;
+                if (l2_line_write && (l2_addr_p1 == wt_line)) begin
+                    saw_l2_write <= 1'b1;
+                    l2_be        <= l2_be_p1;
+                    l2_din       <= l2_din_p1;
+                end
             end
         end else if (wt_active) begin
             wt_active <= 1'b0;
@@ -72,6 +78,12 @@ module cache_wt_l2_check (
                 `uvm_error("WT_L2_STALE",
                            $sformatf("write-through updated an L1 way for line 0x%0h but never wrote L2. L2 keeps the pre-store data, and because a line evicted from L1 refills from L2 rather than memory, the next refill will resurrect it.",
                                      wt_line << LINE_SHIFT))
+            // The enable alone does not prove coherence: port 1 muxes memory
+            // beats onto the same data input, so check what was written too.
+            else if (saw_l1_store && (!(&l2_be) || (l2_din != l1d_block)))
+                `uvm_error("WT_L2_DATA",
+                           $sformatf("write-through left L2 different from L1 for line 0x%0h: be=0x%0h L2=0x%0h L1=0x%0h",
+                                     wt_line << LINE_SHIFT, l2_be, l2_din, l1d_block))
         end
     end
 
@@ -82,6 +94,9 @@ module cache_wt_l2_check (
     wire                    l1d_we1   = tb_top.dut.cache_l1_data_inst.we_set1;
     wire                    l1d_we2   = tb_top.dut.cache_l1_data_inst.we_set2;
 
+    wire [LINE_WIDTH_P-1:0]   l1d_block = tb_top.dut.l1_data_block;
+    wire [LINE_WIDTH_P/8-1:0] l2_be_p1  = tb_top.dut.cache_l2_inst.byte_enable_p1;
+    wire [LINE_WIDTH_P-1:0]   l2_din_p1 = tb_top.dut.cache_l2_inst.data_block_write_p1;
     wire [ADDR_WIDTH_P-1:0] l2_addr_p1  = tb_top.dut.cache_l2_inst.addr_p1;
     wire                    l2_write_p1 = tb_top.dut.cache_l2_inst.write_p1;
     wire                    l2_we1_p1   = tb_top.dut.cache_l2_inst.we_set1_p1;

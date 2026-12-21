@@ -172,6 +172,7 @@ module block_tb_top;
         .data_read_request(vif.ctrl_data_read_request),
         .data_write_request(vif.ctrl_data_write_request),
         .data_write_strobe(vif.ctrl_data_write_strobe),
+        .line_invalidate(1'b0),
         .write_L2(vif.ctrl_write_l2),
         .L1_instr_write(vif.ctrl_l1_instr_write),
         .L2_read_p1(vif.ctrl_l2_read_p1),

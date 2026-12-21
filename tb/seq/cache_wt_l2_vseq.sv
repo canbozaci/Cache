@@ -147,8 +147,28 @@ class cache_wt_l2_vseq extends cache_base_vseq;
         data_read(word1, {tag, ": upper word must survive eviction"});
     endtask
 
+    // Defect D4, distilled from the failing soak (docs/GAP_ANALYSIS.md). Storing
+    // the upper word and then the lower word left L2 with two copies of one
+    // line, because L2 was indexed with a byte address and each word had its own
+    // entry. Reading the UPPER word after eviction refilled L1 from the older
+    // copy, and the lower word then hit in L1 with its pre-store value.
+    task run_d4(bit [ADDR_WIDTH_P-1:0] line_addr);
+        bit [ADDR_WIDTH_P-1:0] word1 = line_addr + (DATA_WIDTH_P / 8);
+
+        global_invalidate("D4: start from an empty cache");
+        data_write(line_addr, 'hda6c, '1, "D4: first store, lower word");
+        data_write(word1,     'h5555, '1, "D4: store, upper word");
+        data_write(line_addr, 'hb1b6, '1, "D4: second store, lower word");
+        data_read(line_addr + L1_ALIAS_STRIDE,     "D4: alias one");
+        data_read(line_addr + L1_ALIAS_STRIDE * 2, "D4: alias two evicts the line");
+        data_read(word1,     "D4: upper word refills L1");
+        data_read(line_addr, "D4: lower word must be the second store");
+    endtask
+
     task body();
         int unsigned iter = 0;
+
+        run_d4(BASE);
 
         global_invalidate("wt/l2: start from an empty cache");
 

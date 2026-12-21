@@ -37,6 +37,7 @@ module cache_controller #(
         input data_read_request,
         input data_write_request,
         input [DATA_BYTE_COUNT-1:0] data_write_strobe,
+        input line_invalidate,
         output reg write_L2,
         output reg L1_instr_write,
         output reg L2_read_p1,
@@ -678,7 +679,14 @@ module cache_controller #(
             end
 
             state_data_write_step0: begin // read'i stable hale getirmek icin olan state
-                state_data               <= state_data_write_step1;
+                // The tag arrays are read-first, so a line invalidate in this
+                // cycle still shows the old valid bit in the next one. Wait for
+                // it: a store that takes the hit path on a line that has just
+                // gone writes only its own bytes into a freshly tagged way, and
+                // copies that broken line into L2 (defect D7).
+                if (~line_invalidate) begin
+                    state_data           <= state_data_write_step1;
+                end
             end
 
             state_data_write_step1: begin

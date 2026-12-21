@@ -428,6 +428,7 @@ module cache #(
         .data_read_request(data_req_read),
         .data_write_request(data_req_write),
         .data_write_strobe(data_req_wstrb),
+        .line_invalidate(maint_invalidate_line_pulse),
         .write_L2(write_l2),
         .L1_instr_write(l1_instr_write),
         .L2_read_p1(l2_read_p1),
