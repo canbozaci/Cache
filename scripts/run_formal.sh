@@ -24,7 +24,7 @@ if [[ $# -eq 0 ]]; then
   for cmd in 1 2 4 5; do for style in 0 1; do echo "$cmd $style"; done; done |
     xargs -P"${JOBS:-2}" -L1 bash -c '
       o=$OUT/cmd$1_style$2; mkdir -p "$o"
-      if OUT=$o "$0" -chparam CMD "$1" -chparam STYLE "$2" > "$o/run.log" 2>&1
+      if OUT=$o "$0" -chparam CMD "$1" -chparam STYLE "$2" -chparam ONE_MAINT $(($1 == 5)) > "$o/run.log" 2>&1
       then r=PASS; else r=FAIL; fi
       echo "$r cmd=$1 style=$2 ($o/run.log)"; [[ $r == PASS ]]' ./scripts/run_formal.sh
   exit

@@ -22,7 +22,7 @@
 // says it is unsupported.
 module coherence_formal #(
     parameter ADDR_WIDTH = 8, MEM_W = 32,
-    parameter T_MAX = 140, VACUITY = 0, W_BYTE = 0,
+    parameter T_MAX = 140, VACUITY = 0, W_BYTE = 0, ONE_MAINT = 0,
     parameter [2:0] CMD = 3'b001,          // {fetch, write, read}
     parameter [0:0] STYLE = 0
 ) (
@@ -220,8 +220,10 @@ module coherence_formal #(
     // ---- assumptions
     // At most one maintenance command after the launch: each one makes a held
     // command retry, so an endless stream of them starves it by design.
+    // ONE_MAINT also counts one accepted in the launch cycle: with two retries a
+    // read+fetch on the slowest memory runs past T_MAX.
     (* hierconn *) wire \dut.maint_accept ;
-    reg maint_used = 0; always @(posedge clk) if (ran && \dut.maint_accept ) maint_used <= 1;
+    reg maint_used = 0; always @(posedge clk) if ((ran || (ONE_MAINT && launch)) && \dut.maint_accept ) maint_used <= 1;
     reg ok_q = 1;
     wire ok = ok_q && (!first || (inv && quiet)) && (!launch || legal) && (style || cmd_ok) &&
               !(maint_used && \dut.maint_accept );

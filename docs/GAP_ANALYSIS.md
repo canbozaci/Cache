@@ -217,12 +217,13 @@ Two statements in earlier versions of this section were wrong:
   used different RTL. Two rebuilds that
   differ only in the L2 addressing reproduce both recordings. The byte address
   matches the failing one and the line address the later one, in every
-  timestamp, address and data value of the first 40,000 accesses. They part from
-  each other at access 105.
+  timestamp, address and data value compared. They part from each other at
+  access 105.
 
 The binary said to be preserved at `sim/build/uvm_probesmoke` does not exist. It
 is not needed: putting the byte address back at the three ports brings the
-defect back.
+defect back exactly. Seed 1 with 99400 accesses then fails at access 99385, at
+50408.85us, with the same two values as the original run.
 
 `cache_wt_l2_vseq` now starts with the seven accesses that show it. On the old
 addressing it reads `da6c` for `b1b6`, and 32 of the 128 sweep cases that follow
