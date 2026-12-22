@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help all clean compile compile-cache lint uvm-smoke uvm-scoreboard uvm-random uvm-traffic uvm-soak coverage block-tests parameter-compile check verify
+.PHONY: help all clean compile compile-cache lint uvm-smoke uvm-scoreboard uvm-random uvm-traffic uvm-soak coverage block-tests parameter-compile formal check verify
 
 define RUN_WITH_STATUS
 	@status=0; \
@@ -34,6 +34,7 @@ help:
 	@printf "  make coverage  Build an instrumented model and report RTL and functional coverage\n"
 	@printf "  make block-tests  Run block-level directed tests for the L1/L2 submodules\n"
 	@printf "  make parameter-compile  Compile selected non-default parameter configurations\n"
+	@printf "  make formal   Prove L1D/L2/memory coherence for one command from any state (hours)\n"
 	@printf "  make check    Run compile, lint, and the UVM smoke run\n"
 	@printf "  make verify   Run check, the UVM matrix, random cases, block tests, and the compile sweep\n"
 	@printf "  make clean    Remove generated simulation outputs\n\n"
@@ -62,6 +63,10 @@ uvm-random:
 
 uvm-traffic:
 	$(call RUN_WITH_STATUS,UVM-TRAFFIC,./scripts/run_traffic.sh)
+
+# Not part of `verify`: it needs yosys with abc, and takes hours.
+formal:
+	$(call RUN_WITH_STATUS,FORMAL,./scripts/run_formal.sh)
 
 # Long random run. Not part of `verify`: it takes minutes rather than seconds,
 # and its value is in being run deliberately with a changed seed, not in being

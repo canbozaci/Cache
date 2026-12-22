@@ -10,8 +10,8 @@
 // Cycle 0 is an ARBITRARY idle state satisfying INV: any cache contents, any
 // LRU state. One arbitrary command (read, write, fetch, or read+fetch) runs
 // with arbitrary maintenance requests and memory timing. `bad` rises if a read
-// returns anything but `gold`, if a fetch that misses L1I does, if the cache is idle again with INV broken, or
-// if it fails to return to idle by cycle T_MAX. So if `bad` is unreachable
+// returns anything but `gold`, if a fetch that misses L1I does, if the cache is
+// idle again with INV broken, or if it is not idle again by cycle T_MAX. So if `bad` is unreachable
 // through T_MAX, INV holds after any number of commands.
 //
 // The launch is pinned to cycle 3. Maintenance is free in every cycle, so all
@@ -41,7 +41,7 @@ module coherence_formal #(
     reg [7:0] age = 0;                 // cycles since the launch
 
     // A constant per run: a symbolic W makes every array read a mux and the
-    // proof intractable. run_formal.sh sweeps it.
+    // proof intractable. Set it with -chparam W_BYTE.
     wire [ADDR_WIDTH-1:0] W = W_BYTE;
     reg [2:0] st = IDLE;
     reg ran = 0;

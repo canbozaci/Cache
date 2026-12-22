@@ -6,7 +6,9 @@
 # formal/coherence_formal.v. RTL_DIR points it at another RTL tree, which is
 # how the negative controls in docs/GAP_ANALYSIS.md are run.
 #
-# Usage: run_formal.sh [-chparam NAME VALUE ...]
+# Usage: run_formal.sh                          every command under both masters
+#        run_formal.sh -chparam NAME VALUE ...  one case
+# JOBS sets how many cases run at once.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +17,18 @@ RTL_DIR="${RTL_DIR:-rtl}"
 DEPTH="${DEPTH:-150}"
 OUT="${OUT:-sim/build/formal}"
 mkdir -p "$OUT"
+
+if [[ $# -eq 0 ]]; then
+  export RTL_DIR DEPTH OUT
+  # xargs returns non-zero if any case fails.
+  for cmd in 1 2 4 5; do for style in 0 1; do echo "$cmd $style"; done; done |
+    xargs -P"${JOBS:-2}" -L1 bash -c '
+      o=$OUT/cmd$1_style$2; mkdir -p "$o"
+      if OUT=$o "$0" -chparam CMD "$1" -chparam STYLE "$2" > "$o/run.log" 2>&1
+      then r=PASS; else r=FAIL; fi
+      echo "$r cmd=$1 style=$2 ($o/run.log)"; [[ $r == PASS ]]' ./scripts/run_formal.sh
+  exit
+fi
 
 for o in bad reached; do
   [[ $o == reached ]] && vacuity=1 || vacuity=0
