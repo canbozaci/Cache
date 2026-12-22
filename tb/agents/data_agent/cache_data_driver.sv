@@ -78,6 +78,8 @@ class cache_data_driver extends uvm_driver #(cache_data_txn);
 
         repeat (2) @(posedge vif.clk);
         @(negedge vif.clk);
+        // Dropped in the cycle busy falls: one clock later would relaunch it.
+        if (t.hold_write) wait (!vif.busy);
         vif.data_req_write = 1'b0;
 
         cache_sync::wait_for_idle(vif, t.label);

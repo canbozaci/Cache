@@ -54,7 +54,7 @@ class cache_base_vseq extends uvm_sequence;
     virtual task data_write(bit [ADDR_WIDTH_P-1:0] addr,
                             bit [DATA_WIDTH_P-1:0] wdata,
                             bit [(DATA_WIDTH_P/8)-1:0] wstrb,
-                            string label);
+                            string label, bit hold_write = 0);
         cache_data_txn t = cache_data_txn::type_id::create("t");
         ctx.label = label;
         start_item(t, -1, p_sequencer.data_sqr);
@@ -62,6 +62,7 @@ class cache_base_vseq extends uvm_sequence;
         t.addr  = addr;
         t.wdata = wdata;
         t.wstrb = wstrb;
+        t.hold_write = hold_write;
         t.label = label;
         finish_item(t);
     endtask

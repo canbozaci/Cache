@@ -10,7 +10,7 @@
 // Cycle 0 is an ARBITRARY idle state satisfying INV: any cache contents, any
 // LRU state. One arbitrary command (read, write, fetch, or read+fetch) runs
 // with arbitrary maintenance requests and memory timing. `bad` rises if a read
-// returns anything but `gold`, if the cache is idle again with INV broken, or
+// returns anything but `gold`, if a fetch that misses L1I does, if the cache is idle again with INV broken, or
 // if it fails to return to idle by cycle T_MAX. So if `bad` is unreachable
 // through T_MAX, INV holds after any number of commands.
 //
@@ -52,7 +52,7 @@ module coherence_formal #(
     reg [7:0] gold, mem_w;             // arbitrary initial value
 
     wire busy, mv, mw; wire [31:0] ma; wire [MEM_W-1:0] mwd; wire [MB-1:0] mws;
-    wire [63:0] rdata;
+    wire [63:0] rdata; wire [31:0] idata;
 
     // ---- CPU side: idle, launch, hold until busy falls, gap
     wire launch = (st == IDLE) && (t == 3) && !ran;
@@ -113,7 +113,7 @@ module coherence_formal #(
         .instr_req_valid(rd_on && ifetch), .instr_req_addr(addr_on ? iaddr : junk_i),
         .data_req_read(rd_on && rd), .data_req_write(wr_on && wr),
         .data_req_addr(addr_on ? daddr : junk_d), .data_req_wdata(wdata), .data_req_wstrb(wstrb),
-        .data_resp_rdata(rdata),
+        .data_resp_rdata(rdata), .instr_resp_data(idata),
         .mem_req_valid(mv), .mem_req_ready(ready), .mem_req_write(mw), .mem_req_addr(ma),
         .mem_req_wdata(mwd), .mem_req_wstrb(mws), .mem_rsp_valid(rsp_v), .mem_rsp_rdata(rsp_data),
         .maint_flush_req(m_flush), .maint_invalidate_req(m_inval),
@@ -137,6 +137,10 @@ module coherence_formal #(
     (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[1] ;
     (* hierconn *) wire [127:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[0] ;
     (* hierconn *) wire [127:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[1] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[1] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[0] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[1] ;
     wire i = W[4];                     // set index, both levels
     wire [ADDR_WIDTH-5:0] want = {1'b1, W[ADDR_WIDTH-1:5]};
     wire l1h0 = (i ? \dut.cache_l1_data_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[1] : \dut.cache_l1_data_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0] ) == want;
@@ -151,6 +155,8 @@ module coherence_formal #(
     wire l2h1 = (i ? \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[1] : \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[0] ) == want;
     wire [127:0] l2d1 = i ? \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[1] : \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[0] ;
     wire [7:0] l2b1 = l2d1[W[3:0]*8 +: 8];
+    wire ih0 = (i ? \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[1] : \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0] ) == want;
+    wire ih1 = (i ? \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[1] : \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[0] ) == want;
 
     wire inv = (mem_w == gold) && !(l1h0 && l1h1) && !(l2h0 && l2h1) &&
                (!l1h0 || l1b0 == gold) && (!l1h1 || l1b1 == gold) &&
@@ -180,7 +186,6 @@ module coherence_formal #(
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.transfer_data ;
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.transfer_instr ;
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.transfer_data_step1 ;
-    (* hierconn *) wire [0:0] \dut.cache_controller_inst.transfer_instr_step1 ;
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.ram_write_start_data ;
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.ram_write_start_instr ;
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.start_write_transfer ;
@@ -192,6 +197,7 @@ module coherence_formal #(
     (* hierconn *) wire [7:0] \dut.cache_controller_inst.main_mem_write_beat_index ;
     (* hierconn *) wire [7:0] \dut.cache_controller_inst.data_write_beat_index ;
     (* hierconn *) wire [0:0] \dut.cache_controller_inst.ram_read ;
+    (* hierconn *) wire [0:0] \dut.cache_controller_inst.write_served ;
     (* hierconn *) wire \dut.maint_pending ;
     (* hierconn *) wire \dut.maint_invalidate_pulse ;
     (* hierconn *) wire \dut.maint_invalidate_line_pulse ;
@@ -203,10 +209,10 @@ module coherence_formal #(
                  \dut.cache_controller_inst.write_through , \dut.cache_controller_inst.write_L2 , \dut.cache_controller_inst.L1_instr_write , \dut.cache_controller_inst.L2_write_p1 , \dut.cache_controller_inst.L2_write_p2 ,
                  \dut.cache_controller_inst.L2_read_p1 , \dut.cache_controller_inst.L2_read_p2 , \dut.cache_controller_inst.L2_byte_enable_p1 , \dut.cache_controller_inst.data_cache_read , \dut.cache_controller_inst.instr_cache_read ,
                  \dut.cache_controller_inst.main_mem_transfer_instr , \dut.cache_controller_inst.main_mem_transfer_data , \dut.cache_controller_inst.transfer_data , \dut.cache_controller_inst.transfer_instr ,
-                 \dut.cache_controller_inst.transfer_data_step1 , \dut.cache_controller_inst.transfer_instr_step1 , \dut.cache_controller_inst.ram_write_start_data , \dut.cache_controller_inst.ram_write_start_instr ,
+                 \dut.cache_controller_inst.transfer_data_step1 , \dut.cache_controller_inst.ram_write_start_data , \dut.cache_controller_inst.ram_write_start_instr ,
                  \dut.cache_controller_inst.start_write_transfer , \dut.cache_controller_inst.start_write_transfer2 , \dut.cache_controller_inst.main_mem_done_step0 , \dut.cache_controller_inst.main_mem_write_done ,
                  \dut.cache_controller_inst.main_mem_write_step1_done , \dut.cache_controller_inst.main_mem_read_beat_index , \dut.cache_controller_inst.main_mem_write_beat_index ,
-                 \dut.cache_controller_inst.data_write_beat_index , \dut.cache_controller_inst.ram_read , \dut.mem_rsp_valid_q ,
+                 \dut.cache_controller_inst.data_write_beat_index , \dut.cache_controller_inst.ram_read , \dut.cache_controller_inst.write_served , \dut.mem_rsp_valid_q ,
                  \dut.data_memory_fill_active , \dut.instr_memory_fill_active } == 0;
     // A line-invalidate pulse may coincide with idle; a pending command may not.
     wire quiet = rest && !\dut.maint_pending && !\dut.maint_invalidate_pulse && !\dut.maint_invalidate_line_pulse ;
@@ -224,13 +230,21 @@ module coherence_formal #(
     // ---- properties
     // The adapter captures while its command is up, or on a hit that never went
     // busy; the UVM driver samples one cycle after busy falls.
-    reg saw_busy = 0; reg [63:0] cap;
+    reg saw_busy = 0; reg [63:0] cap; reg [31:0] icap; reg icold;
     always @(posedge clk) begin
         if (st == LAUNCH) saw_busy <= 0; else if (st == ACTIVE && busy) saw_busy <= 1;
-        if (cmd_adapter || (st == ACTIVE && !saw_busy)) cap <= rdata;
+        if (cmd_adapter || (st == ACTIVE && !saw_busy)) begin
+            cap <= rdata; icap <= idata;
+        end
+        if (launch) icold <= !(ih0 || ih1);
     end
     wire [63:0] resp = style ? rdata : cap;
     wire bad_read = (st == GAP1) && rd && (r_off < 8) && (resp[r_off[2:0]*8 +: 8] != gold);
+    // L1I is not coherent, so only a fetch that has to leave it is checked. This
+    // is what an L1I-only fence.i would rely on.
+    wire [ADDR_WIDTH-1:0] i_off = W - iaddr;
+    wire [31:0] iresp = style ? idata : icap;
+    wire bad_fetch = (st == GAP1) && ifetch && icold && (i_off < 4) && (iresp[i_off[1:0]*8 +: 8] != gold);
     // Control clean-up takes one more cycle, and no master can launch sooner
     // than the cycle after it sampled busy low.
     reg clear_q = 0; always @(posedge clk) clear_q <= (st == IDLE) && !busy;
@@ -240,7 +254,7 @@ module coherence_formal #(
     // cycle, so the wait is one cycle and cannot be extended by more requests.
     reg [4:0] sd_q = 0; always @(posedge clk) sd_q <= \dut.cache_controller_inst.state_data ;
     wire bad_wait = \dut.maint_invalidate_line_pulse && (sd_q == 13) && (\dut.cache_controller_inst.state_data == 13);
-    wire bad = ok && (bad_read || bad_inv || bad_live || bad_wait);
+    wire bad = ok && (bad_read || bad_fetch || bad_inv || bad_live || bad_wait);
     // Vacuity check: a command completed with W valid in both levels.
     wire reached = ok && !first && ran && (st == IDLE) && (l2h0 || l2h1) && (l1h0 || l1h1);
     assign fail = VACUITY ? reached : bad;

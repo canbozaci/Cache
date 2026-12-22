@@ -19,6 +19,10 @@ class cache_data_txn extends uvm_sequence_item;
     // Driver-filled observation.
     bit [DATA_WIDTH_P-1:0]               rdata;
 
+    // Hold a write until `busy` falls, as docs/TIMING_CONTRACT.md asks of an
+    // adaptor, instead of the driver's usual two-cycle pulse.
+    bit                                  hold_write = 1'b0;
+
     // Free-text tag carried into scoreboard messages, so a failure names the
     // stimulus that produced it the way the legacy tb's labels did.
     string                               label = "";
@@ -40,6 +44,7 @@ class cache_data_txn extends uvm_sequence_item;
         `uvm_field_int(wdata, UVM_DEFAULT | UVM_HEX)
         `uvm_field_int(wstrb, UVM_DEFAULT | UVM_HEX)
         `uvm_field_int(rdata, UVM_DEFAULT | UVM_HEX)
+        `uvm_field_int(hold_write, UVM_DEFAULT)
         `uvm_field_string(label, UVM_DEFAULT)
     `uvm_object_utils_end
 

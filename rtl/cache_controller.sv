@@ -38,6 +38,7 @@ module cache_controller #(
         input data_write_request,
         input [DATA_BYTE_COUNT-1:0] data_write_strobe,
         input line_invalidate,
+        input maint_pending,
         output reg write_L2,
         output reg L1_instr_write,
         output reg L2_read_p1,
@@ -135,6 +136,11 @@ module cache_controller #(
     reg transfer_data_step1; // step 1 for data transfer is done//
     reg ram_write_start_data; // First write signal for L2 cache from data, for replacement algorithm
     reg write_through_miss; // write through miss occurs when writing into an address that does not exist in L1 data cache
+    // The store on the request inputs is already done. Queued maintenance keeps
+    // busy up after it, so the master is still holding it; launching it again
+    // would write memory twice, the second time from stale beat state (D8). No
+    // master can present the next store before busy has been low for a cycle.
+    reg write_served;
     wire data_write_in_progress; // data write occupies the write-through pipeline, keeps busy asserted
     reg start_write_transfer; // start write transfer
     reg start_write_transfer2; // acknowledge that the next write beat is ready
@@ -536,6 +542,7 @@ module cache_controller #(
 
     always @(posedge clk) begin // data cache control
         if (!rst_n) begin
+            write_served                    <= 1'b0;
             write_through_miss              <= 1'b0;
             data_cache_read <= 1'b0;
             L2_read_p1                    <= 1'b0;
@@ -555,6 +562,12 @@ module cache_controller #(
             state_data                      <= state_data_idle;
         end
         else begin
+            if (data_write_in_progress) begin
+                write_served <= 1'b1;
+            end
+            else if ((state_data == state_data_idle) & ~maint_pending) begin
+                write_served <= 1'b0;
+            end
             case(state_data)
             state_data_idle: begin
                 if(data_read_request) begin // read request
@@ -562,7 +575,7 @@ module cache_controller #(
                     data_cache_read <= 1'b1;
                     state_data                     <= state_data_read; // eger cpu yavas olcaksa direk state_data_read'e gitmeli
                 end
-                else if(data_write_request) begin
+                else if(data_write_request & ~write_served) begin
                     data_cache_read <= 1'b1;
                     state_data                     <= state_data_write_step0;
                 end
