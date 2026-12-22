@@ -260,26 +260,38 @@ The UVM driver pulses its writes, which is why no test had seen it. Regression:
 
 ## Formal Coherence Proof
 
-`make formal` proves that every valid L1D and L2 copy of a line matches main
+`make formal` checks that every valid L1D and L2 copy of a line matches main
 memory whenever the cache is idle, and that reads return the last stored value.
 It is an induction over whole commands: it starts from *any* cache contents that
-satisfy the invariant and runs one read, write, fetch or read+fetch to completion,
-so it does not depend on reaching a rare state the way the soak does.
-`formal/coherence_formal.v` states the assumptions. The limits are:
+satisfy the invariant and runs one command to completion, so it does not depend
+on reaching a rare state the way the soak does. `formal/coherence_formal.v`
+states the assumptions. Each command runs under two kinds of master:
+`cache_rv32i_adapter`, and the UVM drivers.
+
+| Command | Result |
+|---|---|
+| store, read, fetch | proved under both masters |
+| read+fetch | **not proved**: `make formal` reports FAIL under both masters |
+
+The read+fetch failure is the completion limit, not wrong data. On the slowest
+memory, one invalidate makes both misses run twice, and the command then finishes
+one cycle after the 140-cycle limit, with correct data. Every other check held for
+the commands that finish inside the limit. Closing it needs a run with a higher
+`T_MAX` and `DEPTH`, which has not been done.
+
+Removing the D7 fix makes the store case fail at cycle 19. Removing the D8 fix
+makes it fail at cycle 38.
+
+Limits:
 
 - It has been run for one byte (offset 0 of the line at 0) with two sets per
   level, 64-bit data, 32-bit memory and 128-bit lines. `W_BYTE` selects another.
-- Every command must finish within 140 cycles; that is itself checked. At most one
-  maintenance command may arrive after the launch.
+- At most one maintenance command may arrive after the launch. For read+fetch that
+  includes the launch cycle.
 - A fetch is checked only if it misses L1I. L1I is not coherent by contract.
 - Fetch together with a store is not tried, because the contract excludes it.
 - D4's cause is outside its reach: the invariant assumes the L2 line addressing.
   `cache_wt_l2_vseq` and `cache_wt_l2_check.sv` cover that.
-
-Store (both kinds of master), read and fetch (`cache_rv32i_adapter` style) pass.
-Removing the D7 fix makes the store case fail at cycle 19, and removing the D8
-fix makes it fail at cycle 38. Still to finish: read and fetch in the UVM-driver
-style, and read+fetch in both.
 
 ## Remaining Design Gaps
 
