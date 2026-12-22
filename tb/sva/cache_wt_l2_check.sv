@@ -49,8 +49,7 @@ module cache_wt_l2_check (
     logic                    saw_l1_store;
     logic                    saw_l2_write;
     logic [ADDR_WIDTH_P-1:0] wt_line;
-    logic [LINE_WIDTH_P/8-1:0] l2_be;
-    logic [LINE_WIDTH_P-1:0]   l2_din;
+    logic                    l2_bad;
 
     always_ff @(posedge clk) begin
         if (!rst_n) begin
@@ -68,8 +67,8 @@ module cache_wt_l2_check (
                 if (l1_store_write) saw_l1_store <= 1'b1;
                 if (l2_line_write && (l2_addr_p1 == wt_line)) begin
                     saw_l2_write <= 1'b1;
-                    l2_be        <= l2_be_p1;
-                    l2_din       <= l2_din_p1;
+                    // The last write wins, so only its contents matter.
+                    l2_bad       <= !(&l2_be_p1) || (l2_din_p1 != l1d_block);
                 end
             end
         end else if (wt_active) begin
@@ -80,10 +79,10 @@ module cache_wt_l2_check (
                                      wt_line << LINE_SHIFT))
             // The enable alone does not prove coherence: port 1 muxes memory
             // beats onto the same data input, so check what was written too.
-            else if (saw_l1_store && (!(&l2_be) || (l2_din != l1d_block)))
+            else if (saw_l1_store && l2_bad)
                 `uvm_error("WT_L2_DATA",
-                           $sformatf("write-through left L2 different from L1 for line 0x%0h: be=0x%0h L2=0x%0h L1=0x%0h",
-                                     wt_line << LINE_SHIFT, l2_be, l2_din, l1d_block))
+                           $sformatf("write-through left L2 different from L1 for line 0x%0h",
+                                     wt_line << LINE_SHIFT))
         end
     end
 

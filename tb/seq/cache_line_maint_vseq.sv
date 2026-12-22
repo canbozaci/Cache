@@ -21,12 +21,18 @@ class cache_line_maint_vseq extends cache_base_vseq;
     // The store then looks its line up while the invalidate is clearing it.
     // Swept over the neighbouring cycles so the overlap cannot drift away.
     task run_store_overlap(int unsigned gap);
-        bit [ADDR_WIDTH_P-1:0] word0 = ADDR_WIDTH_P'('h0600);
+        bit [ADDR_WIDTH_P-1:0] word0 = ADDR_WIDTH_P'('h0640);
         bit [ADDR_WIDTH_P-1:0] word1 = word0 + (DATA_WIDTH_P / 8);
         string tag = $sformatf("line invalidate, store %0d cycle(s) later", gap);
 
+        // Way 0 takes the alias and way 1 the line under test; freeing way 0 then
+        // makes a store that wrongly allocates land on the alias's old bytes.
+        line_invalidate(word0 + L1_ALIAS_STRIDE, {tag, ": alias absent"});
+        line_invalidate(word0,                   {tag, ": line absent"});
+        data_write(word1 + L1_ALIAS_STRIDE, 'h9999, '1, {tag, ": alias in way 0"});
         data_write(word0, 'h1111, '1, {tag, ": seed lower word"});
         data_write(word1, 'h2222, '1, {tag, ": seed upper word"});
+        line_invalidate(word0 + L1_ALIAS_STRIDE, {tag, ": free way 0"});
         wait_idle(tag);
         fork
             maint_cmd(.flush(0), .invalidate(0), .flush_line(0), .invalidate_line(1),
