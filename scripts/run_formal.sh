@@ -12,7 +12,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 RTL_DIR="${RTL_DIR:-rtl}"
-DEPTH="${DEPTH:-100}"
+DEPTH="${DEPTH:-150}"
 OUT="${OUT:-sim/build/formal}"
 mkdir -p "$OUT"
 

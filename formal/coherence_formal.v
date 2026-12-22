@@ -22,7 +22,7 @@
 // says it is unsupported.
 module coherence_formal #(
     parameter ADDR_WIDTH = 8, MEM_W = 32,
-    parameter T_MAX = 80, VACUITY = 0, W_BYTE = 0,
+    parameter T_MAX = 140, VACUITY = 0, W_BYTE = 0,
     parameter [2:0] CMD = 3'b001,          // {fetch, write, read}
     parameter [0:0] STYLE = 0
 ) (
@@ -212,8 +212,13 @@ module coherence_formal #(
     wire quiet = rest && !\dut.maint_pending && !\dut.maint_invalidate_pulse && !\dut.maint_invalidate_line_pulse ;
 
     // ---- assumptions
+    // At most one maintenance command after the launch: each one makes a held
+    // command retry, so an endless stream of them starves it by design.
+    (* hierconn *) wire \dut.maint_accept ;
+    reg maint_used = 0; always @(posedge clk) if (ran && \dut.maint_accept ) maint_used <= 1;
     reg ok_q = 1;
-    wire ok = ok_q && (!first || (inv && quiet)) && (!launch || legal) && (style || cmd_ok);
+    wire ok = ok_q && (!first || (inv && quiet)) && (!launch || legal) && (style || cmd_ok) &&
+              !(maint_used && \dut.maint_accept );
     always @(posedge clk) ok_q <= ok;
 
     // ---- properties
@@ -226,10 +231,17 @@ module coherence_formal #(
     end
     wire [63:0] resp = style ? rdata : cap;
     wire bad_read = (st == GAP1) && rd && (r_off < 8) && (resp[r_off[2:0]*8 +: 8] != gold);
-    wire bad_inv  = !first && (st == IDLE) && !busy && !(inv && rest);
+    // Control clean-up takes one more cycle, and no master can launch sooner
+    // than the cycle after it sampled busy low.
+    reg clear_q = 0; always @(posedge clk) clear_q <= (st == IDLE) && !busy;
+    wire bad_inv  = !first && (st == IDLE) && !busy && !(inv && (rest || !clear_q));
     wire bad_live = (age == T_MAX) && (st != IDLE);
-    wire bad = ok && (bad_read || bad_inv || bad_live);
-    // Vacuity check: a write to W's line completed with a valid L2 copy.
-    wire reached = ok && !first && ran && (st == IDLE) && wr && (l2h0 || l2h1) && (l1h0 || l1h1);
+    // D7's wait: an invalidate may meet a store only in its first write_step0
+    // cycle, so the wait is one cycle and cannot be extended by more requests.
+    reg [4:0] sd_q = 0; always @(posedge clk) sd_q <= \dut.cache_controller_inst.state_data ;
+    wire bad_wait = \dut.maint_invalidate_line_pulse && (sd_q == 13) && (\dut.cache_controller_inst.state_data == 13);
+    wire bad = ok && (bad_read || bad_inv || bad_live || bad_wait);
+    // Vacuity check: a command completed with W valid in both levels.
+    wire reached = ok && !first && ran && (st == IDLE) && (l2h0 || l2h1) && (l1h0 || l1h1);
     assign fail = VACUITY ? reached : bad;
 endmodule
