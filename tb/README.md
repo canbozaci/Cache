@@ -187,6 +187,7 @@ re-run with `RANDOM_SEED=<n> make uvm-random`.
 | `cache_write_vseq` | write-through across strobe and memory-beat boundaries |
 | `cache_concurrent_vseq` | fetch and read together across the whole miss/hit matrix |
 | `cache_write_invalidate_vseq` | a written line survives in memory across a line invalidate |
+| `cache_l2_fill_vseq` | a loaded or fetched line is in L2, and both ports can miss on one line |
 | `cache_full_vseq` | all of the above, in an order the state depends on |
 | `cache_random_vseq` | constrained-random traffic; checks nothing itself |
 

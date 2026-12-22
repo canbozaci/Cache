@@ -111,6 +111,7 @@ package cache_pkg;
     `include "seq/cache_write_invalidate_vseq.sv"
     `include "seq/cache_write_evict_vseq.sv"
     `include "seq/cache_wt_l2_vseq.sv"
+    `include "seq/cache_l2_fill_vseq.sv"
     `include "seq/cache_full_vseq.sv"
     `include "seq/cache_traffic_item.sv"
     `include "seq/cache_random_vseq.sv"

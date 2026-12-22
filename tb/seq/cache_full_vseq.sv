@@ -30,6 +30,7 @@ class cache_full_vseq extends cache_base_vseq;
         cache_write_invalidate_vseq write_inv_seq;
         cache_write_evict_vseq      write_evict_seq;
         cache_wt_l2_vseq            wt_l2_seq;
+        cache_l2_fill_vseq          l2_fill_seq;
 
         // --- maintenance and reset, before any data is cached --------------
         maint_seq = cache_maint_vseq::type_id::create("maint_seq");
@@ -99,6 +100,9 @@ class cache_full_vseq extends cache_base_vseq;
         // separated a store that reached L2 from one that did not.
         wt_l2_seq = cache_wt_l2_vseq::type_id::create("wt_l2_seq");
         wt_l2_seq.start(p_sequencer);
+
+        l2_fill_seq = cache_l2_fill_vseq::type_id::create("l2_fill_seq");
+        l2_fill_seq.start(p_sequencer);
     endtask
 
 endclass
