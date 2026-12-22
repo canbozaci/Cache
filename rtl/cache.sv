@@ -112,13 +112,14 @@ module cache #(
     wire [L1_DATA_TAG_WIDTH+L1_DATA_INDEX_WIDTH-1:0] l1_data_maint_tag_and_idx;
     wire [L1_INSTR_TAG_WIDTH+L1_INSTR_INDEX_WIDTH-1:0] l1_instr_maint_tag_and_idx;
     wire [LINE_BYTE_COUNT-1:0] l2_byte_enable_p1;
-    wire l2_p1_write_source_valid;
-    wire [LINE_BYTE_COUNT-1:0] l2_byte_enable_p1_gated;
     wire [LINE_BYTE_COUNT-1:0] l2_byte_enable_p2;
     wire l2_read_p1;
     wire l2_read_p2;
     wire l2_write_p1;
     wire l2_write_p2;
+    wire l2_store_p1;
+    wire l2_fill_p1;
+    wire l2_fill_p2;
     wire l2_p1_hit;
     wire l2_p2_hit;
     wire mem_write_start;
@@ -181,42 +182,14 @@ module cache #(
     assign mem_req_wstrb = mem_wstrb_internal;
     assign mem_rsp_ready = 1'b1;
 
-    assign l2_write_block_p1 = (mem_rsp_valid_q == 1'b1) ? {LINE_MEM_BEAT_COUNT{mem_rsp_rdata_q}} : l1_data_block;
-
-    // Is the source the L2 port-1 write mux is currently selecting actually
-    // valid this cycle?
-    //
-    // The mux above chooses the memory beat when mem_rsp_valid_q is high and the
-    // L1 line otherwise, so the write enable has to agree with it or L2 is
-    // written from a source that is not presenting anything. It did not: the
-    // enable below used to be qualified by (write_through | mem_rsp_valid_q),
-    // and write_through stays asserted for the whole write-through pipeline
-    // including the line fill that follows a write miss. On every cycle of that
-    // fill where mem_rsp_valid_q was low, L2 was written with l1_data_block —
-    // which is not the line being filled — over the beat that had just arrived.
-    // The line ended up valid, tagged and holding zeros, so it answered later
-    // misses with zeros and never refetched.
-    //
-    // The L1 line is only the intended source during the controller's
-    // write-through L2 write, which is the one window that enables the whole
-    // line at once; a fill enables one memory beat's worth at a time.
-    assign l2_p1_write_source_valid = mem_rsp_valid_q | (&l2_byte_enable_p1);
-
-    // The correction is applied to the byte enables rather than to write_p1,
-    // and that distinction is load-bearing. cache_l2_replacement uses write_p1
-    // for two jobs: producing the per-way write enable, and *arming* the burst
-    // — on ram_write_start it latches fill_active_p1 and the way that the whole
-    // fill will use. Gating write_p1 therefore does not just suppress a bad
-    // write, it suppresses the arming pulse, and every beat of the fill that
-    // follows is then dropped because no way was ever selected.
-    //
-    // Zeroing the byte enables leaves the arming and way selection intact while
-    // writing no data. The tag and valid bits are still written on those cycles,
-    // which is harmless: the line being tagged is the line being filled, and the
-    // real beats follow immediately behind.
-    assign l2_byte_enable_p1_gated = l2_p1_write_source_valid ? l2_byte_enable_p1
-                                                              : {LINE_BYTE_COUNT{1'b0}};
-    assign l2_write_block_p2 = {LINE_MEM_BEAT_COUNT{mem_rsp_rdata_q}};
+    // L2 is only ever written a whole line at a time: by a store that hit in L1,
+    // or by a finished line fill. Writing a fill beat by beat would set the tag
+    // before the data is there, and the other port could hit on the half-filled
+    // line (a fetch and a load of the same line launch together). The store is
+    // the one case with every byte enable on; a fill enables one beat's worth.
+    assign l2_store_p1 = l2_write_p1 & write_through & (&l2_byte_enable_p1);
+    assign l2_write_block_p1 = l2_fill_p1 ? data_memory_fill_block : l1_data_block;
+    assign l2_write_block_p2 = instr_memory_fill_block;
     assign unused_controller_outputs = instr_write_start | write_next;
     assign cache_traffic_busy = controller_busy | (unused_controller_outputs & 1'b0);
     assign busy = cache_traffic_busy | maint_pending;
@@ -376,12 +349,12 @@ module cache #(
         .rst_n(cache_array_rst_n),
         .read_p1(l2_read_p1),
         .read_p2(l2_read_p2),
-        .write_p1(l2_write_p1 & (write_through | mem_rsp_valid_q)),
-        .write_p2(l2_write_p2 & mem_rsp_valid_q),
+        .write_p1(l2_store_p1 | l2_fill_p1),
+        .write_p2(l2_fill_p2),
         .data_block_write_p1(l2_write_block_p1),
         .data_block_write_p2(l2_write_block_p2),
-        .byte_enable_p1(l2_byte_enable_p1_gated),
-        .byte_enable_p2(l2_byte_enable_p2),
+        .byte_enable_p1({LINE_BYTE_COUNT{1'b1}}),
+        .byte_enable_p2({LINE_BYTE_COUNT{1'b1}}),
         // LINE addresses. cache_l2 splits what it is given into tag[14:8] and
         // index[7:0]; handing it a BYTE address made the index select on
         // byte[7:0] (so one 16-byte line spanned 16 sets) and silently dropped
@@ -436,6 +409,8 @@ module cache #(
         .L2_read_p2(l2_read_p2),
         .L2_write_p1(l2_write_p1),
         .L2_write_p2(l2_write_p2),
+        .L2_fill_p1(l2_fill_p1),
+        .L2_fill_p2(l2_fill_p2),
         .L2_byte_enable_p1(l2_byte_enable_p1),
         .L2_byte_enable_p2(l2_byte_enable_p2),
         .L2_p2_addr(l2_p2_addr),

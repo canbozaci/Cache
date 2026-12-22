@@ -180,6 +180,8 @@ module block_tb_top;
         .L2_read_p2(vif.ctrl_l2_read_p2),
         .L2_write_p1(vif.ctrl_l2_write_p1),
         .L2_write_p2(vif.ctrl_l2_write_p2),
+        .L2_fill_p1(),
+        .L2_fill_p2(),
         .L2_byte_enable_p1(vif.ctrl_l2_byte_enable_p1),
         .L2_byte_enable_p2(vif.ctrl_l2_byte_enable_p2),
         .L2_p2_addr(vif.ctrl_l2_p2_addr),

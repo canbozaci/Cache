@@ -45,6 +45,9 @@ module cache_controller #(
         output reg L2_read_p2,
         output reg L2_write_p1,
         output reg L2_write_p2,
+        // One pulse per line fill, once the last beat is in the fill block.
+        output L2_fill_p1,
+        output L2_fill_p2,
         output reg [LINE_BYTE_COUNT-1:0] L2_byte_enable_p1,
         output reg [LINE_BYTE_COUNT-1:0] L2_byte_enable_p2,
         // BYTE address, full width. It feeds two different consumers: the
@@ -215,7 +218,11 @@ module cache_controller #(
     assign L2_p2_addr = ((L1_instr_hit & L1_miss_next)) == 1'b1 ?
                         (L1_instr_addr + ADDR_WIDTH'(LINE_BYTE_COUNT)) :
                         L1_instr_addr;
-    assign ram_write_start = ram_write_start_instr | ram_write_start_data;
+    assign L2_fill_p1 = (state_data == state_data_miss_L2_step0) & main_mem_done_step0 & transfer_data &
+                        (data_fill_beat_index == LINE_MEM_LAST_BEAT);
+    assign L2_fill_p2 = (state_instr == state_instr_miss_L2_step0) & main_mem_done_step0 & transfer_instr &
+                        (instr_fill_beat_index == LINE_MEM_LAST_BEAT);
+    assign ram_write_start = ram_write_start_instr | ram_write_start_data | L2_fill_p1 | L2_fill_p2;
     assign line_addr_mask = {ADDR_WIDTH{1'b1}} << LINE_OFFSET_WIDTH;
     assign main_mem_read_beat_ack = transfer_data_step1 | transfer_instr_step1;
     assign ram_read_beat_index = main_mem_read_beat_index;
