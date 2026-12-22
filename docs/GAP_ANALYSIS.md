@@ -14,8 +14,8 @@ Kept here rather than deleted because each one says something about how this RTL
 fails, and the same shapes recur. All were found by the constrained-random
 traffic and the checkers added alongside it: the memory write-payload checker
 for D1-D3, the duplicate-tag invariant for D5, and the directed configuration
-matrix for D6. Every one of them is fixed, with a regression covering it; the
-single defect still open is D4, in its own section below.
+matrix for D6. D7 and D8 came from the formal coherence proof. Every one of them
+is fixed, with a regression covering it. No RTL defect is known to be open.
 
 **D1 — write-through corrupted unaligned stores. Fixed.** For a store at a byte
 address that is not a multiple of `MEM_DATA_WIDTH/8`, the write-through path
@@ -186,78 +186,99 @@ The lesson generalises beyond this IP: **a parameter-width part select chained
 onto a variable array index cannot be trusted to use the overridden width.**
 Anywhere else this pattern appears it should be rewritten the same way.
 
-## Open Defects
+**D4 - a store to a resident line disappeared. Fixed.** Seed 1, access 99385 of
+the 100k-access soak: a read of `0x1800` returned the value from before the store
+at access 99344.
 
-**D4 - a store to a resident line disappeared. Open.** Seed 1, access 99385,
-found by the 100k-access soak. One error in 300,000 accesses; seeds 2 and 3 are
-clean at 100k each.
-
-    random[99385] TRAF_DATA_READ/TRAF_ADDR_HOT addr=0x1800
-      expected=b1b6d110c17b3eac
-      actual  =da6c0a2f59cc44be
-
-The full history of line `0x1800` shows the returned value is not stale in any
-interesting sense --- it is simply the last value anyone successfully wrote:
-
-    99110  write 0x1800 = da6c0a2f59cc44be  wstrb=0xff
-    99130  line invalidate
-    99246  line flush
-    99299  read  0x1800 -> da6c...           correct
-    99314  write 0x1808                      (other word of the same line)
-    99334  read  0x1800 -> da6c...           correct
-    99344  write 0x1800 = b1b6d110c17b3eac  wstrb=0xff, hit, +0 memory reads
+    99314  write 0x1808                      (upper word of the line)
+    99344  write 0x1800 = b1b6d110c17b3eac   (lower word), hit, +0 memory reads
     99372  read  0x1808                      correct
-    99385  read  0x1800 -> da6c...           WRONG
+    99385  read  0x1800 -> da6c0a2f59cc44be  WRONG, the pre-store value
 
-Every observation collapses into "access 99344 did not happen". The reads at
-99299 and 99334 are correct because nothing had overwritten word 0 since 99110;
-the read of `0x1808` at 99372 is correct because that word was written at 99314
-and survived. So this is a **lost store**, not a stale or shadowed copy, and the
-same shape as the earlier `busy` defect: a store accepted at the interface that
-never reaches an array.
+The cause was the L2 address. `cache_l2` takes a line address, and `cache.sv` gave
+it the low bits of the *byte* address on both ports and on the invalidate port.
+Each word of a line therefore had its own L2 entry, holding its own copy of the
+whole line. The store to `0x1800` updated the copy filed under `0x1800`. The copy
+filed under `0x1808` still held the old lower word. When L1 lost the line, the
+read of `0x1808` refilled L1 from that older copy, and the read of `0x1800` then
+hit in L1. The preserved trace, `d4probe_console.log`, shows that refill
+delivering `da6c...` at 50402.125us, inside access 99372.
 
-**Mechanism, established from a probe on the failing line.** The store was not
-lost. It wrote L1 way 1 correctly (`hit=01 we=01 be=0xff`) and emitted both
-memory beats. What never happened was the L2 write: no L2 write to that line
-appears anywhere in the window, the last one having been 310us earlier. Fifteen
-microseconds later L1 lost the line and refilled it *from L2* (`wL2=1`), which
-handed back the pre-store word. Main memory held the correct value throughout
-and was never consulted, which is why the failing read reports zero memory
-reads.
+It was fixed in a584373, which slices a line address at all three ports. That
+change was made for the 32 kB aliasing it also caused; the link to D4 was
+suspected at the time but not shown.
 
-So a write-through hit updated L1 and main memory but skipped L2, and L2 is what
-answers the next refill. `cache_wt_l2_check.sv` now asserts this invariant
-directly; it was validated by injecting the fault (gating write-through out of
-L2's write enable), which made it fire within 9us.
+Two statements in earlier versions of this section were wrong:
 
-**Not reproducible on demand, and this matters for release.** The failure was
-deterministic across three runs of one build, then disappeared when the probe
-was extended: identical stimulus, but the schedule shifted 0.5% (access 99385 at
-50.17ms rather than 50.41ms) and the defect fell out of its window. Testbench
-changes perturb the memory responder's random delays, so the defect cannot be
-instrumented further by adding signals.
+- *"No L2 write occurred."* The probe compared L2's address with a line address
+  while the RTL was driving a byte address, so it could not match a store to
+  `0x1800`. The L2 write did happen, to that word's own entry.
+- *"The failure vanished when the testbench schedule shifted 0.5%."* The later run
+  used different RTL. Two rebuilds that
+  differ only in the L2 addressing reproduce both recordings. The byte address
+  matches the failing one and the line address the later one, in every
+  timestamp, address and data value of the first 40,000 accesses. They part from
+  each other at access 105.
 
-What has been tried since, all clean:
+The binary said to be preserved at `sim/build/uvm_probesmoke` does not exist. It
+is not needed: putting the byte address back at the three ports brings the
+defect back.
 
-- 100000 random accesses over four seeds with the invariant checker compiled in
-- `cache_wt_l2_vseq`, a directed sweep of 128 combinations per run: the line's
-  maintenance history (invalidate, flush, both, neither), store order and width
-  across the two words of the line, and instruction-port concurrency
-- that sequence re-run across nine memory responder timing configurations
-  (extra latency 0/1/3 x ready stalls 0/1/2, variable latency on)
+`cache_wt_l2_vseq` now starts with the seven accesses that show it. On the old
+addressing it reads `da6c` for `b1b6`, and 32 of the 128 sweep cases that follow
+fail as well, so the "all clean" sweeps recorded earlier had been run on fixed
+RTL. The current RTL passes all of it. `cache_wt_l2_check.sv` would have caught the
+original: it requires an L2 write at the *line* address whether or not L2 held the
+line, and on the old addressing it fires within the first directed sequences. It
+checked only that a write happened, so it now also checks that L2 received the
+same line as L1.
 
-The trigger is therefore narrower than any of those dimensions. Two
-write-through hits to the same line thirty accesses apart behaved differently in
-the failing trace, and what separated them is still unknown.
+**D7 - a store overlapping a line invalidate corrupted the line. Fixed.** Found by
+the formal proof below, not by simulation, and not the cause of D4: D4's store hit
+in L1 throughout, 214 accesses after the last invalidate of its line, while D7
+needs the invalidate to be accepted in the cycle before the store is launched.
 
-The original failing binary is preserved at `sim/build/uvm_probesmoke/uvm_sim`
-and reproduces with `+TRAFFIC_OPS=99400 +verilator+seed+1 +PROBE_LINE=1800`. `tb/sva/cache_store_probe.sv` --- a temporary, opt-in
-single-line trace armed with `+PROBE_LINE=<addr>` --- logs the CPU port, both L1
-and L2 way write-enables with their byte enables, and the memory write beats, to
-answer exactly that.
+An adaptor registers its launch, so it can sample `busy` low in the cycle a line
+invalidate is accepted and present a store in the next one. The tag arrays are
+read-first, so the store saw the old valid bit and took the hit path while the
+line was being cleared. It then wrote only its own bytes into a newly tagged way,
+left the rest of that way as it was, and copied the result into L2. The store now
+waits in `state_data_write_step0` while the invalidate pulse is active. The wait is
+one cycle and cannot be extended: `busy` is high in that state, so no further
+maintenance command can execute. Regression: `cache_line_maint_vseq`.
 
-Note that none of the interface assertions can see this defect: the write was
-accepted, `busy` behaved, and no protocol rule was broken.
+**D8 - a held store was performed twice, the second time wrongly. Fixed.** Also
+found by the formal proof. The contract asks a master to hold its command until
+`busy` falls, and queued maintenance keeps `busy` high after the store itself is
+done. The controller saw the command still asserted and ran it again. That second
+pass started with the last beat index of the first, so beat 0 went to main memory
+with another beat's strobes. A single-beat store was only repeated, which is
+harmless in memory. `write_served` now stops a finished store from relaunching.
+The UVM driver pulses its writes, which is why no test had seen it. Regression:
+`cache_busy_maint_vseq`, using the new `hold_write` option.
+
+## Formal Coherence Proof
+
+`make formal` proves that every valid L1D and L2 copy of a line matches main
+memory whenever the cache is idle, and that reads return the last stored value.
+It is an induction over whole commands: it starts from *any* cache contents that
+satisfy the invariant and runs one read, write, fetch or read+fetch to completion,
+so it does not depend on reaching a rare state the way the soak does.
+`formal/coherence_formal.v` states the assumptions. The limits are:
+
+- It has been run for one byte (offset 0 of the line at 0) with two sets per
+  level, 64-bit data, 32-bit memory and 128-bit lines. `W_BYTE` selects another.
+- Every command must finish within 140 cycles; that is itself checked. At most one
+  maintenance command may arrive after the launch.
+- A fetch is checked only if it misses L1I. L1I is not coherent by contract.
+- Fetch together with a store is not tried, because the contract excludes it.
+- D4's cause is outside its reach: the invariant assumes the L2 line addressing.
+  `cache_wt_l2_vseq` and `cache_wt_l2_check.sv` cover that.
+
+Store (both kinds of master), read and fetch (`cache_rv32i_adapter` style) pass.
+Removing the D7 fix makes the store case fail at cycle 19, and removing the D8
+fix makes it fail at cycle 38. Still to finish: read and fetch in the UVM-driver
+style, and read+fetch in both.
 
 ## Remaining Design Gaps
 

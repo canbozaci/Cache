@@ -88,6 +88,10 @@ It checks:
 `make uvm-traffic`, `make block-tests`, and `make parameter-compile`. It is the
 gate CI enforces on every push and pull request.
 
+`make formal` proves L1D/L2/memory coherence for one command from any cache state.
+It is not part of `make verify` because it takes hours. `docs/GAP_ANALYSIS.md`
+records what it covers and its limits.
+
 Three always-on checkers run inside every one of those cases, alongside the
 scoreboard:
 

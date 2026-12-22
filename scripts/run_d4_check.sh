@@ -7,9 +7,9 @@
 #
 # Two questions, in the order they matter:
 #
-#   1. Does the defect that motivated the fix still reproduce? Seed 1 at 99400
-#      accesses failed at access 99385 with a value written 275 accesses
-#      earlier. That is the case the fix has to close.
+#   1. Does seed 1 at 99400 accesses still fail? This is defect D4, which led to
+#      the duplicate-tag fix but was not caused by it. The cause was the L2
+#      address, fixed in a584373; see docs/GAP_ANALYSIS.md.
 #
 #   2. Did the fix break anything else? The change is in replacement policy,
 #      which every configuration in the matrix exercises differently, so the
