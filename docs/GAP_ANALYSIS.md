@@ -14,7 +14,7 @@ Kept here rather than deleted because each one says something about how this RTL
 fails, and the same shapes recur. All were found by the constrained-random
 traffic and the checkers added alongside it: the memory write-payload checker
 for D1-D3, the duplicate-tag invariant for D5, and the directed configuration
-matrix for D6. D7 and D8 came from the formal coherence proof. Every one of them
+matrix for D6. D7 and D8 came from the formal coherence proof, and D9 from reading and then measuring. Every one of them
 is fixed, with a regression covering it. No RTL defect is known to be open.
 
 **D1 — write-through corrupted unaligned stores. Fixed.** For a store at a byte
@@ -258,6 +258,25 @@ harmless in memory. `write_served` now stops a finished store from relaunching.
 The UVM driver pulses its writes, which is why no test had seen it. Regression:
 `cache_busy_maint_vseq`, using the new `hold_write` option.
 
+**D9 - only stores ever put a line in L2. Fixed.** A speed defect, not a wrong
+result, so no data check could see it. Commit 6e5b200 qualified both L2 write
+enables with the memory response valid. The start pulse that picks the way for a
+fill comes before the first response, so it no longer reached
+`cache_l2_replacement`, and every beat of a read or fetch fill was dropped. The
+D3 fix restored the pulse for one case, the refill after a store miss, where
+`write_through` is high. Measured on the CPU, no read or fetch miss ever
+allocated a line, and no fetch ever hit in L2.
+
+Restoring the pulse alone would be wrong. It sets the tag at the start of the
+fill, and a load and a fetch of the same line launch together, so the second port
+would hit on a half-filled line. L2 is now written once per fill, the whole line
+in one cycle, when the last beat is in the fill block. That also replaces the byte
+enable gating described under D2 and D3. Regression: `cache_l2_fill_vseq`.
+
+L2 can now hold lines that only a fetch asked for, so such lines can push out
+data. A loop over more data than L2 holds loses the hits it used to get on the
+lines its own stores had left there.
+
 ## Formal Coherence Proof
 
 `make formal` checks that every valid L1D and L2 copy of a line matches main
@@ -316,11 +335,6 @@ Limits:
 
 P0 before first real version:
 
-- Confirm whether a write miss should leave the line resident in L2. Since the
-  D2 fix the read after eviction refetches from main memory rather than being
-  answered by L2, so a write-missed line is not L2-resident until something
-  reads it. That is correct but possibly slower than intended; it was previously
-  masked because the line *was* installed, holding zeros.
 - Keep `make verify` passing after every update. It runs in CI on every push
   and pull request.
 - Keep release collateral aligned with the current public IP contract.
