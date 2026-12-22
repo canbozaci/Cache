@@ -267,11 +267,14 @@ D3 fix restored the pulse for one case, the refill after a store miss, where
 `write_through` is high. Measured on the CPU, no read or fetch miss ever
 allocated a line, and no fetch ever hit in L2.
 
-Restoring the pulse alone would be wrong. It sets the tag at the start of the
-fill, and a load and a fetch of the same line launch together, so the second port
-would hit on a half-filled line. L2 is now written once per fill, the whole line
-in one cycle, when the last beat is in the fill block. That also replaces the byte
-enable gating described under D2 and D3. Regression: `cache_l2_fill_vseq`.
+L2 is now written once per fill, the whole line in one cycle, when the last beat
+is in the fill block. Restoring the pulse alone would have set the tag at the start
+of the fill, with the line valid but half filled until its end, and the other port
+running. The single write also replaces the byte enable gating described under D2
+and D3. Regression: `cache_l2_fill_vseq`.
+
+`cache_replacement_vseq` used to take a memory read as the sign that L1 had lost a
+line, which held only because of this defect. It now compares busy times.
 
 L2 can now hold lines that only a fetch asked for, so such lines can push out
 data. A loop over more data than L2 holds loses the hits it used to get on the

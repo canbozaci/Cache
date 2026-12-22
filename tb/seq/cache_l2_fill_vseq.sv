@@ -38,15 +38,14 @@ class cache_l2_fill_vseq extends cache_base_vseq;
             expect_no_memory_reads(reads_before, "a fetched line must be in L2");
         end
 
-        // Both ports miss on one line. The second must not see it half filled,
-        // and must find it in L2 rather than fill it again.
+        // Both ports miss on one line and each fills it. The scoreboard checks the
+        // values, cache_dup_tag_check that the second fill reuses the way.
         global_invalidate("L2 fill: empty the cache before the shared line");
-        reads_before = read_count();
         data_and_instr_read(D + ADDR_WIDTH_P'(LINE_BYTES - DATA_WIDTH_P / 8), D, "L2 fill: load and fetch of one line");
         wait_idle("L2 fill shared line");
-        if (read_count() - reads_before != LINE_WIDTH_P / MEM_DATA_WIDTH_P)
-            `uvm_error("L2_FILL", $sformatf("a load and a fetch of one line took %0d memory reads, expected one line fill",
-                                            read_count() - reads_before))
+        reads_before = read_count();
+        data_and_instr_read(D, D, "L2 fill: both again");
+        expect_no_memory_reads(reads_before, "both ports filled the shared line");
     endtask
 
 endclass

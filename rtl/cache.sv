@@ -183,10 +183,9 @@ module cache #(
     assign mem_rsp_ready = 1'b1;
 
     // L2 is only ever written a whole line at a time: by a store that hit in L1,
-    // or by a finished line fill. Writing a fill beat by beat would set the tag
-    // before the data is there, and the other port could hit on the half-filled
-    // line (a fetch and a load of the same line launch together). The store is
-    // the one case with every byte enable on; a fill enables one beat's worth.
+    // or by a finished line fill. So a valid tag never stands for a half-filled
+    // line, whatever the other port is doing. The store is the one case with
+    // every byte enable on; a fill enables one beat's worth.
     assign l2_store_p1 = l2_write_p1 & write_through & (&l2_byte_enable_p1);
     assign l2_write_block_p1 = l2_fill_p1 ? data_memory_fill_block : l1_data_block;
     assign l2_write_block_p2 = instr_memory_fill_block;
