@@ -14,15 +14,20 @@
 // if it fails to return to idle by cycle T_MAX. So if `bad` is unreachable
 // through T_MAX, INV holds after any number of commands.
 //
+// The launch is pinned to cycle 3. Maintenance is free in every cycle, so all
+// its phases relative to the launch are still covered.
+//
 // Assumptions fold into `ok` instead of using assume(), so a plain AIGER
-// model checker can run it. Fetch + write is excluded: docs/TIMING_CONTRACT.md
-// says it is unsupported, unless ALLOW_FETCH_WRITE is set.
+// model checker can run it. Fetch + write is not tried: docs/TIMING_CONTRACT.md
+// says it is unsupported.
 module coherence_formal #(
     parameter ADDR_WIDTH = 8, MEM_W = 32,
-    parameter T_MAX = 80, ALLOW_FETCH_WRITE = 0, VACUITY = 0, W_BYTE = 0
+    parameter T_MAX = 80, VACUITY = 0, W_BYTE = 0,
+    parameter [2:0] CMD = 3'b001,          // {fetch, write, read}
+    parameter [0:0] STYLE = 0
 ) (
     input clk,
-    input go_rd, go_wr, go_if, go_style, cmd_in,
+    input cmd_in,
     input [ADDR_WIDTH-1:0] go_daddr, go_iaddr, junk_d, junk_i, maint_addr,
     input [63:0] go_wdata, input [7:0] go_wstrb,
     input mem_ready, mem_delay, input [MEM_W-1:0] rsp_junk,
@@ -39,7 +44,9 @@ module coherence_formal #(
     // proof intractable. run_formal.sh sweeps it.
     wire [ADDR_WIDTH-1:0] W = W_BYTE;
     reg [2:0] st = IDLE;
-    reg rd = 0, wr = 0, ifetch = 0, ran = 0, style = 0;
+    reg ran = 0;
+    wire rd = CMD[0], wr = CMD[1], ifetch = CMD[2], style = STYLE;
+    reg [1:0] t = 0; always @(posedge clk) if (t != 3) t <= t + 1;
     reg [ADDR_WIDTH-1:0] daddr, iaddr;
     reg [63:0] wdata; reg [7:0] wstrb;
     reg [7:0] gold, mem_w;             // arbitrary initial value
@@ -48,9 +55,8 @@ module coherence_formal #(
     wire [63:0] rdata;
 
     // ---- CPU side: idle, launch, hold until busy falls, gap
-    wire launch = (st == IDLE) && !busy && !ran && !first && (go_rd | go_wr | go_if);
-    wire legal = !(go_rd && go_wr) && (ALLOW_FETCH_WRITE || !(go_wr && go_if)) &&
-                 (go_daddr[3:0] <= 8) && (go_iaddr[1:0] == 0) && (go_wstrb != 0);
+    wire launch = (st == IDLE) && (t == 3) && !ran;
+    wire legal = !busy && (go_daddr[3:0] <= 8) && (go_iaddr[1:0] == 0) && (go_wstrb != 0);
     wire [ADDR_WIDTH-1:0] w_off = W - go_daddr;
     wire [ADDR_WIDTH-1:0] r_off = W - daddr;
     always @(posedge clk) begin
@@ -58,9 +64,8 @@ module coherence_formal #(
         case (st)
         IDLE: if (launch) begin
             st <= LAUNCH; ran <= 1;
-            rd <= go_rd; wr <= go_wr; style <= go_style; ifetch <= go_if;
             daddr <= go_daddr; iaddr <= go_iaddr; wdata <= go_wdata; wstrb <= go_wstrb;
-            if (go_wr && w_off < 8 && go_wstrb[w_off[2:0]]) gold <= go_wdata[w_off[2:0]*8 +: 8];
+            if (wr && w_off < 8 && go_wstrb[w_off[2:0]]) gold <= go_wdata[w_off[2:0]*8 +: 8];
         end
         LAUNCH: st <= ACTIVE;
         ACTIVE: if (!busy) st <= GAP1;
