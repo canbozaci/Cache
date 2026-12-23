@@ -311,10 +311,16 @@ on reaching a rare state the way the soak does. `formal/coherence_formal.v`
 states the assumptions. Each command runs under two kinds of master:
 `cache_rv32i_adapter`, and the UVM drivers.
 
+**Correction, 2026-12-23.** The read, fetch and read+fetch results that stood here
+are withdrawn: in those cases synthesis had reduced the reference value to a
+constant, so the data comparison could not fail. Only the store proof is valid (a
+mutant that corrupts the data fails it). The harness is being fixed and rerun. No
+RTL defect is known from this; reads and fetches rest on simulation until then.
+
 | Command | Result |
 |---|---|
-| store, read, fetch | proved under both masters |
-| read+fetch | **not proved**: `make formal` reports FAIL under both masters |
+| store | proved under both masters |
+| read, fetch, read+fetch | **not proved**: earlier passes were empty, reruns pending |
 
 The read+fetch failure is the completion limit, not wrong data. On the slowest
 memory, one invalidate makes both misses run twice, and the command then finishes
