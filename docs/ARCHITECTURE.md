@@ -150,7 +150,7 @@ The public top exposes `ADDR_WIDTH`, `DATA_WIDTH`, `MEM_DATA_WIDTH`, `LINE_WIDTH
 - `L1_DATA_SET_COUNT = L1_SET_COUNT`
 - `L1_INSTR_SET_COUNT = L1_SET_COUNT`
 - `L2_SET_COUNT = 256`
-- `L2_ENABLE = 1`
+- `L2_ENABLE = 0`
 
 The current L1 and L2 way count is fixed at 2.
 

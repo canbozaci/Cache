@@ -20,7 +20,7 @@ module cache_controller #(
         parameter L2_ADDR_WIDTH = ADDR_WIDTH - LINE_OFFSET_WIDTH,
         /* verilator lint_on UNUSEDPARAM */
         // 0: L2_p1_hit and L2_p2_hit are tied low, and the steps that only wait for L2 are skipped.
-        parameter L2_ENABLE = 1,
+        parameter L2_ENABLE = 0,
         parameter MEMORY_BASE_ADDR = 32'h2000_0000
         ) (
         input clk,
