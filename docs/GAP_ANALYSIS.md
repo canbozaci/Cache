@@ -280,6 +280,27 @@ L2 can now hold lines that only a fetch asked for, so such lines can push out
 data. A loop over more data than L2 holds loses the hits it used to get on the
 lines its own stores had left there.
 
+Cycles on RV32I with a one-wait-state SRAM. Before and after: L1 512 B each, L2 2 kB.
+No L2: L1 1 kB each. Areas are the cache alone in SKY130 standard cells, arrays as
+flip-flops, before placement.
+
+| Program | before D9 | with L2 | no L2, L1 doubled |
+|---|---:|---:|---:|
+| arith | 5,008 | 4,973 | 4,821 |
+| division | 18,860 | 18,601 | 18,346 |
+| function (calls, stack) | 234,936 | 234,936 | 213,330 |
+| memcpy | 28,189 | 28,189 | 26,580 |
+| random, straight-line | 24,539 | 24,539 | 23,878 |
+| loop inside L1 | 81,827 | 81,827 | 81,294 |
+| loop, 1 kB of code | 217,469 | 88,672 | 87,497 |
+| loop, 1.5 kB of code | 353,582 | 135,282 | 278,867 |
+| loop over 1 kB of data | 180,931 | 180,931 | 168,686 |
+| loop over 1.5 kB | 270,211 | 270,701 | 332,398 |
+| loop over 4 kB | 458,571 | 503,371 | 492,598 |
+| **area, mm2** | 1.546 | 1.490 | 0.795 |
+
+The programs and the bench are in `cpu_subsystem`, `scripts/run_l2_perf.sh`.
+
 ## Formal Coherence Proof
 
 `make formal` checks that every valid L1D and L2 copy of a line matches main
