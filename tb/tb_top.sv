@@ -26,7 +26,8 @@ module tb_top;
         .L1_SET_COUNT(L1_SET_COUNT_P),
         .L1_DATA_SET_COUNT(L1_DATA_SET_COUNT_P),
         .L1_INSTR_SET_COUNT(L1_INSTR_SET_COUNT_P),
-        .L2_SET_COUNT(L2_SET_COUNT_P)
+        .L2_SET_COUNT(L2_SET_COUNT_P),
+        .L2_ENABLE(L2_ENABLE_P)
     ) dut (
         .clk                      (clk),
         .rst_n                    (vif.rst_n),
@@ -132,6 +133,7 @@ module tb_top;
         .clk(clk), .rst_n(vif.rst_n)
     );
 
+    if (L2_ENABLE_P != 0) begin : g_l2_checks
     // Write-through must keep L2 in step with L1. See the module header: this
     // is the invariant the access-99385 failure violates, and it fires at the
     // store rather than at the read that eventually sees the stale line.
@@ -144,6 +146,7 @@ module tb_top;
     cache_store_probe u_cache_store_probe (
         .clk(clk), .rst_n(vif.rst_n)
     );
+    end
 
     // Power-on reset. Mid-test resets are driven by cache_base_vseq, which owns
     // reset as a testbench-wide event rather than a per-agent command.

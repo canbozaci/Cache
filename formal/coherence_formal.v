@@ -7,6 +7,8 @@
 // what the CPU last stored. INV says that no valid L1D or L2 copy of W's line
 // differs from `gold`, no line sits in both ways, and memory agrees.
 //
+// -DNO_L2 checks the cache with L2_ENABLE = 0; the L2 terms then drop out.
+//
 // Cycle 0 is an ARBITRARY idle state satisfying INV: any cache contents, any
 // LRU state. One arbitrary command (read, write, fetch, or read+fetch) runs
 // with arbitrary maintenance requests and memory timing. `bad` rises if a read
@@ -20,6 +22,11 @@
 // Assumptions fold into `ok` instead of using assume(), so a plain AIGER
 // model checker can run it. Fetch + write is not tried: docs/TIMING_CONTRACT.md
 // says it is unsupported.
+`ifdef NO_L2
+`define L2_ON 0
+`else
+`define L2_ON 1
+`endif
 module coherence_formal #(
     parameter ADDR_WIDTH = 8, MEM_W = 32,
     parameter T_MAX = 140, VACUITY = 0, W_BYTE = 0, ONE_MAINT = 0,
@@ -108,7 +115,7 @@ module coherence_formal #(
     end
 
     cache #(.ADDR_WIDTH(ADDR_WIDTH), .DATA_WIDTH(64), .MEM_DATA_WIDTH(MEM_W), .LINE_WIDTH(128),
-            .L1_SET_COUNT(2), .L2_SET_COUNT(2), .MEMORY_BASE_ADDR(32'h0)) dut (
+            .L1_SET_COUNT(2), .L2_SET_COUNT(2), .L2_ENABLE(`L2_ON), .MEMORY_BASE_ADDR(32'h0)) dut (
         .clk(clk), .rst_n(1'b1),
         .instr_req_valid(rd_on && ifetch), .instr_req_addr(addr_on ? iaddr : junk_i),
         .data_req_read(rd_on && rd), .data_req_write(wr_on && wr),
@@ -129,14 +136,16 @@ module coherence_formal #(
     (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[1] ;
     (* hierconn *) wire [127:0] \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_array_inst.mem[0] ;
     (* hierconn *) wire [127:0] \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_array_inst.mem[1] ;
-    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0] ;
-    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[1] ;
-    (* hierconn *) wire [127:0] \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[0] ;
-    (* hierconn *) wire [127:0] \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[1] ;
-    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[0] ;
-    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[1] ;
-    (* hierconn *) wire [127:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[0] ;
-    (* hierconn *) wire [127:0] \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[1] ;
+`ifndef NO_L2
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[1] ;
+    (* hierconn *) wire [127:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[0] ;
+    (* hierconn *) wire [127:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[1] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[0] ;
+    (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[1] ;
+    (* hierconn *) wire [127:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[0] ;
+    (* hierconn *) wire [127:0] \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[1] ;
+`endif
     (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0] ;
     (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[1] ;
     (* hierconn *) wire [ADDR_WIDTH-5:0] \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[0] ;
@@ -149,12 +158,17 @@ module coherence_formal #(
     wire l1h1 = (i ? \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[1] : \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[0] ) == want;
     wire [127:0] l1d1 = i ? \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_array_inst.mem[1] : \dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_array_inst.mem[0] ;
     wire [7:0] l1b1 = l1d1[W[3:0]*8 +: 8];
-    wire l2h0 = (i ? \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[1] : \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0] ) == want;
-    wire [127:0] l2d0 = i ? \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[1] : \dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[0] ;
+`ifndef NO_L2
+    wire l2h0 = (i ? \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[1] : \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0] ) == want;
+    wire [127:0] l2d0 = i ? \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[1] : \dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_array_inst.ram_block[0] ;
     wire [7:0] l2b0 = l2d0[W[3:0]*8 +: 8];
-    wire l2h1 = (i ? \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[1] : \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[0] ) == want;
-    wire [127:0] l2d1 = i ? \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[1] : \dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[0] ;
+    wire l2h1 = (i ? \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[1] : \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[0] ) == want;
+    wire [127:0] l2d1 = i ? \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[1] : \dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_array_inst.ram_block[0] ;
     wire [7:0] l2b1 = l2d1[W[3:0]*8 +: 8];
+`else
+    wire l2h0 = 0, l2h1 = 0;
+    wire [7:0] l2b0 = 0, l2b1 = 0;
+`endif
     wire ih0 = (i ? \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[1] : \dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0] ) == want;
     wire ih1 = (i ? \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[1] : \dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[0] ) == want;
 
@@ -258,6 +272,6 @@ module coherence_formal #(
     wire bad_wait = \dut.maint_invalidate_line_pulse && (sd_q == 13) && (\dut.cache_controller_inst.state_data == 13);
     wire bad = ok && (bad_read || bad_fetch || bad_inv || bad_live || bad_wait);
     // Vacuity check: a command completed with W valid in both levels.
-    wire reached = ok && !first && ran && (st == IDLE) && (l2h0 || l2h1) && (l1h0 || l1h1);
+    wire reached = ok && !first && ran && (st == IDLE) && (l2h0 || l2h1 || !`L2_ON) && (l1h0 || l1h1);
     assign fail = VACUITY ? reached : bad;
 endmodule

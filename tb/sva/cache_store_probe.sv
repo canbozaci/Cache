@@ -202,15 +202,15 @@ module cache_store_probe (
     wire                         ctl_write_through = tb_top.dut.cache_controller_inst.write_through;
     wire                         ctl_l2_write_p1 = tb_top.dut.cache_controller_inst.L2_write_p1;
 
-    wire [31:0]                  l2_addr_p1  = 32'(tb_top.dut.cache_l2_inst.addr_p1);
-    wire [31:0]                  l2_tag_p1   = 32'(tb_top.dut.cache_l2_inst.tag_input_p1);
-    wire [31:0]                  l2_idx_p1   = 32'(tb_top.dut.cache_l2_inst.idx_input_p1);
-    wire                         l2_write_p1 = tb_top.dut.cache_l2_inst.write_p1;
-    wire                         l2_hit1_p1  = tb_top.dut.cache_l2_inst.hit_s1_p1;
-    wire                         l2_hit2_p1  = tb_top.dut.cache_l2_inst.hit_s2_p1;
-    wire                         l2_we1_p1   = tb_top.dut.cache_l2_inst.we_set1_p1;
-    wire                         l2_we2_p1   = tb_top.dut.cache_l2_inst.we_set2_p1;
-    wire [LINE_BYTES-1:0]        l2_be_p1    = tb_top.dut.cache_l2_inst.byte_enable_p1;
-    wire [LINE_WIDTH_P-1:0]      l2_din_p1   = tb_top.dut.cache_l2_inst.data_block_write_p1;
+    wire [31:0]                  l2_addr_p1  = 32'(tb_top.dut.g_l2.cache_l2_inst.addr_p1);
+    wire [31:0]                  l2_tag_p1   = 32'(tb_top.dut.g_l2.cache_l2_inst.tag_input_p1);
+    wire [31:0]                  l2_idx_p1   = 32'(tb_top.dut.g_l2.cache_l2_inst.idx_input_p1);
+    wire                         l2_write_p1 = tb_top.dut.g_l2.cache_l2_inst.write_p1;
+    wire                         l2_hit1_p1  = tb_top.dut.g_l2.cache_l2_inst.hit_s1_p1;
+    wire                         l2_hit2_p1  = tb_top.dut.g_l2.cache_l2_inst.hit_s2_p1;
+    wire                         l2_we1_p1   = tb_top.dut.g_l2.cache_l2_inst.we_set1_p1;
+    wire                         l2_we2_p1   = tb_top.dut.g_l2.cache_l2_inst.we_set2_p1;
+    wire [LINE_BYTES-1:0]        l2_be_p1    = tb_top.dut.g_l2.cache_l2_inst.byte_enable_p1;
+    wire [LINE_WIDTH_P-1:0]      l2_din_p1   = tb_top.dut.g_l2.cache_l2_inst.data_block_write_p1;
 
 endmodule

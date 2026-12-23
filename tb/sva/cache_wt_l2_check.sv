@@ -94,11 +94,11 @@ module cache_wt_l2_check (
     wire                    l1d_we2   = tb_top.dut.cache_l1_data_inst.we_set2;
 
     wire [LINE_WIDTH_P-1:0]   l1d_block = tb_top.dut.l1_data_block;
-    wire [LINE_WIDTH_P/8-1:0] l2_be_p1  = tb_top.dut.cache_l2_inst.byte_enable_p1;
-    wire [LINE_WIDTH_P-1:0]   l2_din_p1 = tb_top.dut.cache_l2_inst.data_block_write_p1;
-    wire [ADDR_WIDTH_P-1:0] l2_addr_p1  = tb_top.dut.cache_l2_inst.addr_p1;
-    wire                    l2_write_p1 = tb_top.dut.cache_l2_inst.write_p1;
-    wire                    l2_we1_p1   = tb_top.dut.cache_l2_inst.we_set1_p1;
-    wire                    l2_we2_p1   = tb_top.dut.cache_l2_inst.we_set2_p1;
+    wire [LINE_WIDTH_P/8-1:0] l2_be_p1  = tb_top.dut.g_l2.cache_l2_inst.byte_enable_p1;
+    wire [LINE_WIDTH_P-1:0]   l2_din_p1 = tb_top.dut.g_l2.cache_l2_inst.data_block_write_p1;
+    wire [ADDR_WIDTH_P-1:0] l2_addr_p1  = tb_top.dut.g_l2.cache_l2_inst.addr_p1;
+    wire                    l2_write_p1 = tb_top.dut.g_l2.cache_l2_inst.write_p1;
+    wire                    l2_we1_p1   = tb_top.dut.g_l2.cache_l2_inst.we_set1_p1;
+    wire                    l2_we2_p1   = tb_top.dut.g_l2.cache_l2_inst.we_set2_p1;
 
 endmodule

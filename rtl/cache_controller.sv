@@ -19,6 +19,8 @@ module cache_controller #(
         /* verilator lint_off UNUSEDPARAM */
         parameter L2_ADDR_WIDTH = ADDR_WIDTH - LINE_OFFSET_WIDTH,
         /* verilator lint_on UNUSEDPARAM */
+        // 0: L2_p1_hit and L2_p2_hit are tied low, and the steps that only wait for L2 are skipped.
+        parameter L2_ENABLE = 1,
         parameter MEMORY_BASE_ADDR = 32'h2000_0000
         ) (
         input clk,
@@ -360,7 +362,7 @@ module cache_controller #(
                         instr_cache_read <= 1'b1;
                         miss_L1_instr     <= 1'b1;
                         L2_read_p2      <= 1'b1;
-                        state_instr       <= state_instr_miss_L1_step0;
+                        state_instr       <= (L2_ENABLE != 0) ? state_instr_miss_L1_step0 : state_instr_miss_L1_step1;
                     end
                 end
 
@@ -618,7 +620,7 @@ module cache_controller #(
                     L2_read_p1  <= 1'b1;
                     data_cache_read <= 1'b1;
                     miss_L1_data  <= 1'b1;
-                    state_data    <= state_data_miss_L1_step0;
+                    state_data    <= (L2_ENABLE != 0) ? state_data_miss_L1_step0 : state_data_miss_L1_step1;
                 end
             end
 
@@ -723,7 +725,7 @@ module cache_controller #(
             end
 
             state_data_writethrough_step1: begin
-                state_data      <= state_data_writethrough_step2;
+                state_data      <= (L2_ENABLE != 0) ? state_data_writethrough_step2 : state_data_writethrough_step6;
             end
 
             state_data_writethrough_step2: begin

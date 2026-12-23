@@ -38,6 +38,9 @@
 `ifndef CACHE_L2_SET_COUNT
   `define CACHE_L2_SET_COUNT 256
 `endif
+`ifndef CACHE_L2_ENABLE
+  `define CACHE_L2_ENABLE 1
+`endif
 
 package cache_pkg;
     import uvm_pkg::*;
@@ -51,6 +54,7 @@ package cache_pkg;
     parameter int L1_DATA_SET_COUNT_P   = `CACHE_L1_DATA_SET_COUNT;
     parameter int L1_INSTR_SET_COUNT_P  = `CACHE_L1_INSTR_SET_COUNT;
     parameter int L2_SET_COUNT_P        = `CACHE_L2_SET_COUNT;
+    parameter int L2_ENABLE_P           = `CACHE_L2_ENABLE;
 
     typedef virtual cache_if #(
         .ADDR_WIDTH(ADDR_WIDTH_P),

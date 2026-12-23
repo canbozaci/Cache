@@ -18,6 +18,8 @@ run dw32                    +define+CACHE_DATA_WIDTH=32
 run mem64                   +define+CACHE_MEM_DATA_WIDTH=64
 run line256                 +define+CACHE_LINE_WIDTH=256
 run set_counts              +define+CACHE_L1_SET_COUNT=32 +define+CACHE_L2_SET_COUNT=128
+# No L2, L1 doubled: the configuration of the chip this IP was built for.
+run no_l2                   +define+CACHE_L2_ENABLE=0 +define+CACHE_L1_SET_COUNT=32
 run small_set_counts        +define+CACHE_L1_SET_COUNT=16 +define+CACHE_L2_SET_COUNT=64
 run split_l1_set_counts     +define+CACHE_L1_DATA_SET_COUNT=32 \
                             +define+CACHE_L1_INSTR_SET_COUNT=64 \
@@ -59,3 +61,6 @@ run geometry_dw128_mem64_line256 \
 REUSE_BUILD=default run ready_stalls         -- +MEM_READY_STALLS=1
 REUSE_BUILD=default run rsp_latency_2        -- +MEM_RSP_EXTRA_LATENCY=2
 REUSE_BUILD=default run rsp_variable_latency -- +MEM_RSP_VARIABLE_LATENCY=1
+REUSE_BUILD=no_l2 run no_l2_ready_stalls         -- +MEM_READY_STALLS=1
+REUSE_BUILD=no_l2 run no_l2_rsp_latency_2        -- +MEM_RSP_EXTRA_LATENCY=2
+REUSE_BUILD=no_l2 run no_l2_rsp_variable_latency -- +MEM_RSP_VARIABLE_LATENCY=1

@@ -8,7 +8,8 @@
 #
 # Usage: run_formal.sh                          every command under both masters
 #        run_formal.sh -chparam NAME VALUE ...  one case
-# JOBS sets how many cases run at once.
+# JOBS sets how many cases run at once. NO_L2=1 checks the cache with L2_ENABLE = 0;
+# without arguments both configurations run.
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,20 +21,22 @@ mkdir -p "$OUT"
 
 if [[ $# -eq 0 ]]; then
   export RTL_DIR DEPTH OUT
+  # read+fetch needs more cycles, and at most one maintenance command.
   # xargs returns non-zero if any case fails.
-  for cmd in 1 2 4 5; do for style in 0 1; do echo "$cmd $style"; done; done |
+  for no_l2 in 0 1; do for cmd in 1 2 4 5; do for style in 0 1; do echo "$cmd $style $no_l2"; done; done; done |
     xargs -P"${JOBS:-2}" -L1 bash -c '
-      o=$OUT/cmd$1_style$2; mkdir -p "$o"
-      if OUT=$o "$0" -chparam CMD "$1" -chparam STYLE "$2" -chparam ONE_MAINT $(($1 == 5)) > "$o/run.log" 2>&1
+      n=; [[ $3 == 1 ]] && n=1; o=$OUT/cmd$1_style$2${n:+_no_l2}; mkdir -p "$o"; x=()
+      [[ $1 == 5 ]] && { x=(-chparam ONE_MAINT 1 -chparam T_MAX 150); DEPTH=160; }
+      if NO_L2=$n OUT=$o "$0" -chparam CMD "$1" -chparam STYLE "$2" "${x[@]}" > "$o/run.log" 2>&1
       then r=PASS; else r=FAIL; fi
-      echo "$r cmd=$1 style=$2 ($o/run.log)"; [[ $r == PASS ]]' ./scripts/run_formal.sh
+      echo "$r cmd=$1 style=$2 ${n:+no L2 }($o/run.log)"; [[ $r == PASS ]]' ./scripts/run_formal.sh
   exit
 fi
 
 for o in bad reached; do
   [[ $o == reached ]] && vacuity=1 || vacuity=0
   yosys -q -l "$OUT/yosys_$o.log" -p "
-    read_verilog -sv $RTL_DIR/*.sv formal/coherence_formal.v
+    read_verilog -sv ${NO_L2:+-DNO_L2} $RTL_DIR/*.sv formal/coherence_formal.v
     hierarchy -check -top coherence_formal -chparam VACUITY $vacuity $*
     proc; opt_clean; memory_collect; memory_map; flatten; check -assert
     opt -full; async2sync; techmap; opt -fast; dffunmap; opt_clean

@@ -2,6 +2,9 @@
 
 .PHONY: help all clean compile compile-cache lint uvm-smoke uvm-scoreboard uvm-random uvm-traffic uvm-soak coverage block-tests parameter-compile formal check verify
 
+# The no-L2 build of scripts/run_uvm_scoreboard.sh
+NO_L2 = REUSE_BUILD=no_l2 TRAFFIC_DEFINES="+define+CACHE_L2_ENABLE=0 +define+CACHE_L1_SET_COUNT=32"
+
 define RUN_WITH_STATUS
 	@status=0; \
 	printf "\n%s\n" "--------------------------------------"; \
@@ -63,6 +66,7 @@ uvm-random:
 
 uvm-traffic:
 	$(call RUN_WITH_STATUS,UVM-TRAFFIC,./scripts/run_traffic.sh)
+	$(call RUN_WITH_STATUS,UVM-TRAFFIC-NO-L2,$(NO_L2) ./scripts/run_traffic.sh)
 
 # Not part of `verify`: it needs yosys with abc, and takes hours.
 formal:
@@ -73,6 +77,7 @@ formal:
 # run identically on every commit.
 uvm-soak:
 	$(call RUN_WITH_STATUS,UVM-SOAK,TRAFFIC_OPS=4000 TRAFFIC_SEEDS="1 2 3 4 5 6" ./scripts/run_traffic.sh)
+	$(call RUN_WITH_STATUS,UVM-SOAK-NO-L2,$(NO_L2) TRAFFIC_OPS=4000 TRAFFIC_SEEDS="1 2 3 4 5 6" ./scripts/run_traffic.sh)
 
 coverage:
 	$(call RUN_WITH_STATUS,COVERAGE,./scripts/run_coverage.sh)

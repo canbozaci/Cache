@@ -39,7 +39,7 @@ def legal_cases():
                         continue
                     for l1_data_set_count in [16, 32, 64]:
                         for l1_instr_set_count in [16, 32, 64]:
-                            for l2_set_count in [64, 128, 256]:
+                            for l2_set_count in [0, 64, 128, 256]:  # 0: no L2
                                 cases.append({
                                     "ADDR_WIDTH": addr_width,
                                     "DATA_WIDTH": data_width,
@@ -47,7 +47,8 @@ def legal_cases():
                                     "LINE_WIDTH": line_width,
                                     "L1_DATA_SET_COUNT": l1_data_set_count,
                                     "L1_INSTR_SET_COUNT": l1_instr_set_count,
-                                    "L2_SET_COUNT": l2_set_count,
+                                    "L2_SET_COUNT": l2_set_count or 256,
+                                    "L2_ENABLE": int(l2_set_count != 0),
                                 })
     return cases
 

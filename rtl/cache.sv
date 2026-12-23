@@ -14,6 +14,7 @@ module cache #(
     parameter L1_DATA_SET_COUNT = L1_SET_COUNT,
     parameter L1_INSTR_SET_COUNT = L1_SET_COUNT,
     parameter L2_SET_COUNT = 256,
+    parameter L2_ENABLE = 1, // 0: no L2, L2_SET_COUNT is ignored
     parameter MEMORY_BASE_ADDR = 32'h2000_0000
 ) (
     input clk,
@@ -337,6 +338,9 @@ module cache #(
 
     assign l1_miss_next = 1'b0;
 
+    // Block names are part of the interface to tb/sva and formal/.
+    generate
+    if (L2_ENABLE != 0) begin : g_l2
     cache_l2 #(
         .LINE_WIDTH(LINE_WIDTH),
         .TAG_WIDTH(L2_TAG_WIDTH),
@@ -371,6 +375,17 @@ module cache #(
         .hit_p1(l2_p1_hit),
         .hit_p2(l2_p2_hit)
     );
+    end else begin : g_no_l2
+        assign l2_read_block_p1 = {LINE_WIDTH{1'b0}};
+        assign l2_read_block_p2 = {LINE_WIDTH{1'b0}};
+        assign l2_p1_hit = 1'b0;
+        assign l2_p2_hit = 1'b0;
+        /* verilator lint_off UNUSEDSIGNAL */
+        wire unused_l2 = &{1'b0, l2_read_p1, l2_read_p2, l2_store_p1, l2_fill_p2, l2_write_block_p1,
+                           l2_write_block_p2, l2_maint_addr, mem_write_start};
+        /* verilator lint_on UNUSEDSIGNAL */
+    end
+    endgenerate
 
     cache_controller #(
         .ADDR_WIDTH(ADDR_WIDTH),
@@ -382,6 +397,7 @@ module cache #(
         .MEM_BYTE_COUNT(MEM_BYTE_COUNT),
         .LINE_OFFSET_WIDTH(LINE_OFFSET_WIDTH),
         .L2_ADDR_WIDTH(L2_ADDR_WIDTH),
+        .L2_ENABLE(L2_ENABLE),
         .MEMORY_BASE_ADDR(MEMORY_BASE_ADDR)
     ) cache_controller_inst (
         .clk(clk),

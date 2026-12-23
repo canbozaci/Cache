@@ -32,7 +32,9 @@ WATCHDOG="${WATCHDOG_MS:-$(( (OPS / 3) + 30 ))}"
 # of them.
 read -r -a seeds <<< "${TRAFFIC_SEEDS:-1 2 3}"
 
+# TRAFFIC_DEFINES must describe the geometry of the case named by REUSE_BUILD.
 build_case="${REUSE_BUILD:-default}"
+read -r -a build_defines <<< "${TRAFFIC_DEFINES:-}"
 build_bin="sim/build/uvm_${build_case}/uvm_sim"
 
 # Rebuild if the binary is missing *or older than any source*. Testing only for
@@ -55,7 +57,7 @@ fi
 if [[ $needs_build -eq 1 ]]; then
   echo "TRAFFIC: building ${build_case}"
   rm -f "$build_bin"
-  ./scripts/run_uvm_tb.sh "$build_case" > /dev/null
+  ./scripts/run_uvm_tb.sh "$build_case" "${build_defines[@]}" > /dev/null
 fi
 
 echo "TRAFFIC: ${OPS} ops per seed, seeds: ${seeds[*]}"
@@ -64,10 +66,10 @@ status=0
 for seed in "${seeds[@]}"; do
   echo "TRAFFIC: seed ${seed}"
   if ! REUSE_BUILD="$build_case" UVM_TEST=cache_random_test \
-       ./scripts/run_uvm_tb.sh "traffic_s${seed}" -- \
+       ./scripts/run_uvm_tb.sh "traffic_${build_case}_s${seed}" -- \
          "+TRAFFIC_OPS=${OPS}" "+WATCHDOG_MS=${WATCHDOG}" \
          "+verilator+seed+${seed}"; then
-    echo "TRAFFIC FAILED at seed ${seed}; reproduce with TRAFFIC_SEEDS=${seed} TRAFFIC_OPS=${OPS} $0" >&2
+    echo "TRAFFIC FAILED at seed ${seed}; reproduce with TRAFFIC_SEEDS=${seed} TRAFFIC_OPS=${OPS} ${REUSE_BUILD:+REUSE_BUILD=$REUSE_BUILD }${TRAFFIC_DEFINES:+TRAFFIC_DEFINES=\"$TRAFFIC_DEFINES\" }$0" >&2
     status=1
   fi
 done

@@ -40,7 +40,6 @@ module cache_dup_tag_check (
     // sweep without a parameter of its own.
     localparam int L1D_W = $bits(tb_top.dut.cache_l1_data_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0]);
     localparam int L1I_W = $bits(tb_top.dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[0]);
-    localparam int L2_W  = $bits(tb_top.dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0]);
 
     int unsigned dup_count = 0;
 
@@ -77,26 +76,32 @@ module cache_dup_tag_check (
         if (rst_n) begin
             automatic int unsigned i1d = tb_top.dut.cache_l1_data_inst.idx_input;
             automatic int unsigned i1i = tb_top.dut.cache_l1_instr_inst.idx_input;
-            automatic int unsigned i2a = tb_top.dut.cache_l2_inst.idx_input_p1;
-            automatic int unsigned i2b = tb_top.dut.cache_l2_inst.idx_input_p2;
 
             automatic logic [L1D_W-1:0] d0 = tb_top.dut.cache_l1_data_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[i1d];
             automatic logic [L1D_W-1:0] d1 = tb_top.dut.cache_l1_data_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[i1d];
             automatic logic [L1I_W-1:0] f0 = tb_top.dut.cache_l1_instr_inst.cache_set_0.cache_l1_memory_tag_valid_array_inst.mem[i1i];
             automatic logic [L1I_W-1:0] f1 = tb_top.dut.cache_l1_instr_inst.cache_set_1.cache_l1_memory_tag_valid_array_inst.mem[i1i];
-            automatic logic [L2_W-1:0]  a0 = tb_top.dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[i2a];
-            automatic logic [L2_W-1:0]  a1 = tb_top.dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[i2a];
-            automatic logic [L2_W-1:0]  b0 = tb_top.dut.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[i2b];
-            automatic logic [L2_W-1:0]  b1 = tb_top.dut.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[i2b];
 
             check_pair("L1-data",  i1d, d0[L1D_W-1], d1[L1D_W-1],
                        64'(d0[L1D_W-2:0]), 64'(d1[L1D_W-2:0]), l1d_reported);
             check_pair("L1-instr", i1i, f0[L1I_W-1], f1[L1I_W-1],
                        64'(f0[L1I_W-2:0]), 64'(f1[L1I_W-2:0]), l1i_reported);
-            check_pair("L2(p1)",   i2a, a0[L2_W-1],  a1[L2_W-1],
-                       64'(a0[L2_W-2:0]),  64'(a1[L2_W-2:0]),  l2_reported);
-            check_pair("L2(p2)",   i2b, b0[L2_W-1],  b1[L2_W-1],
-                       64'(b0[L2_W-2:0]),  64'(b1[L2_W-2:0]),  l2_reported);
+        end
+    end
+
+    if (cache_pkg::L2_ENABLE_P != 0) begin : g_l2
+        localparam int L2_W  = $bits(tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0]);
+        always @(posedge clk) if (rst_n) begin
+            automatic int unsigned i2a = tb_top.dut.g_l2.cache_l2_inst.idx_input_p1;
+            automatic int unsigned i2b = tb_top.dut.g_l2.cache_l2_inst.idx_input_p2;
+            automatic logic [L2_W-1:0] a0 = tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[i2a];
+            automatic logic [L2_W-1:0] a1 = tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[i2a];
+            automatic logic [L2_W-1:0] b0 = tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[i2b];
+            automatic logic [L2_W-1:0] b1 = tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_1.cache_l2_memory_tag_valid_array_inst.ram_block[i2b];
+            check_pair("L2(p1)", i2a, a0[L2_W-1], a1[L2_W-1],
+                       64'(a0[L2_W-2:0]), 64'(a1[L2_W-2:0]), l2_reported);
+            check_pair("L2(p2)", i2b, b0[L2_W-1], b1[L2_W-1],
+                       64'(b0[L2_W-2:0]), 64'(b1[L2_W-2:0]), l2_reported);
         end
     end
 
