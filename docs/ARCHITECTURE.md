@@ -112,9 +112,35 @@ Memory adaptors may use the burst metadata to coalesce cache read or write beats
 make compile-cache
 ```
 
+## Allocation Policy
+
+L2 is shared by instructions and data. It is neither inclusive nor exclusive.
+
+| Event | L1 of that side | L2 |
+|---|---|---|
+| load or fetch, L1 miss, L2 hit | filled from L2 | unchanged |
+| load or fetch, both miss | filled from memory | filled with the same line |
+| store, L1 data hit | written | the whole updated line is written, allocating if needed |
+| store, L1 data miss | filled from memory after the store has reached it | filled with the same line |
+
+Each L2 write is one whole line in one cycle. A line fill reaches L2 only when its
+last beat has arrived, so a valid L2 tag never stands for a half-filled line. A
+write goes to the way that already holds the line, else to an invalid way, else to
+the least recently used one.
+
+With `L2_ENABLE = 0` there is no L2: no arrays, no replacement state. Every L1 miss
+is filled from memory, and the controller skips the steps that only wait for L2, so a
+store is 4 cycles shorter and an L1 miss 1 cycle shorter. The interfaces, the
+handshakes and the maintenance commands are the same in both configurations.
+
+Which one to use depends on the memory behind it. In front of on-chip SRAM with one
+wait state, and with arrays built from flip-flops, doubling L1 and leaving L2 out was
+both smaller and faster on most programs. L2 pays when a miss is expensive or when the
+working set is larger than L1 and fits L2.
+
 ## Parameter Contract
 
-The public top exposes `ADDR_WIDTH`, `DATA_WIDTH`, `MEM_DATA_WIDTH`, `LINE_WIDTH`, `L1_SET_COUNT`, `L1_DATA_SET_COUNT`, `L1_INSTR_SET_COUNT`, and `L2_SET_COUNT`. L1 and L2 index widths are derived from the set counts. `L1_DATA_SET_COUNT` and `L1_INSTR_SET_COUNT` default to `L1_SET_COUNT`, but can be overridden independently for ASIC SRAM macro mappings. The current verified matrix is documented in `docs/PARAMETERS.md`; it includes the default configuration plus selected single-parameter and combined non-default configurations:
+The public top exposes `ADDR_WIDTH`, `DATA_WIDTH`, `MEM_DATA_WIDTH`, `LINE_WIDTH`, `L1_SET_COUNT`, `L1_DATA_SET_COUNT`, `L1_INSTR_SET_COUNT`, `L2_SET_COUNT`, and `L2_ENABLE`. L1 and L2 index widths are derived from the set counts. `L1_DATA_SET_COUNT` and `L1_INSTR_SET_COUNT` default to `L1_SET_COUNT`, but can be overridden independently for ASIC SRAM macro mappings. The current verified matrix is documented in `docs/PARAMETERS.md`; it includes the default configuration plus selected single-parameter and combined non-default configurations:
 
 - `ADDR_WIDTH = 19`
 - `DATA_WIDTH = 64`
@@ -124,6 +150,7 @@ The public top exposes `ADDR_WIDTH`, `DATA_WIDTH`, `MEM_DATA_WIDTH`, `LINE_WIDTH
 - `L1_DATA_SET_COUNT = L1_SET_COUNT`
 - `L1_INSTR_SET_COUNT = L1_SET_COUNT`
 - `L2_SET_COUNT = 256`
+- `L2_ENABLE = 1`
 
 The current L1 and L2 way count is fixed at 2.
 

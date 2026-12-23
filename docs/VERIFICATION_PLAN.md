@@ -46,7 +46,7 @@ The block tests check:
 ## Scoreboard Regression
 
 `make uvm-scoreboard` runs the UVM regression test across the configuration
-matrix below. Geometry cases rebuild because they change port widths; the
+matrix below, with L2 and without it (`L2_ENABLE=0`, `L1_SET_COUNT=32`). Geometry cases rebuild because they change port widths; the
 memory-responder cases are runtime plusargs and reuse the default build.
 
 The environment keeps two independent copies of a byte-addressed reference
@@ -66,7 +66,8 @@ It checks:
 - Instruction fetch reads.
 - Byte, word, and unaligned multi-beat write-through behavior.
 - Repeated hit reads after writes.
-- L1 replacement eviction using three lines that alias to one L1 set.
+- L1 replacement eviction using three lines that alias to one L1 set, judged by busy time because L2 may answer for a line L1 has lost.
+- Lines that a load or a fetch brought in being resident in L2, and, with `L2_ENABLE=0`, going back to memory.
 - Simultaneous instruction and data requests.
 - Native memory request wait states.
 - Fixed and variable native memory response latency.
@@ -82,13 +83,16 @@ It checks:
 - Reset during an active transaction and repeated reset recovery.
 - The documented unsupported I/D coherency contract: data-side writes do not update an already-filled instruction L1 line until maintenance invalidates the line.
 
-`make uvm-random` generates six legal parameter combinations from a time-based seed and runs the regression on them. The runner prints the seed and accepts `RANDOM_SEED=<seed>` and `RANDOM_CASE_COUNT=<count>` overrides for reproducing failures.
+`make uvm-random` generates six legal parameter combinations, about a quarter of them without L2, from a time-based seed and runs the regression on them. The runner prints the seed and accepts `RANDOM_SEED=<seed>` and `RANDOM_CASE_COUNT=<count>` overrides for reproducing failures.
 
 `make verify` runs `make check`, `make uvm-scoreboard`, `make uvm-random`,
 `make uvm-traffic`, `make block-tests`, and `make parameter-compile`. It is the
 gate CI enforces on every push and pull request.
 
-`make formal` checks L1D/L2/memory coherence for one command from any cache state.
+`make uvm-traffic` and `make uvm-soak` run every seed in both configurations.
+
+`make formal` checks L1D/L2/memory coherence for one command from any cache state,
+with L2 and without it.
 It is not part of `make verify` because it takes hours. `docs/GAP_ANALYSIS.md`
 records what it covers and its limits.
 
