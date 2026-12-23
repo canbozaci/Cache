@@ -14,7 +14,7 @@ module cache #(
     parameter L1_DATA_SET_COUNT = L1_SET_COUNT,
     parameter L1_INSTR_SET_COUNT = L1_SET_COUNT,
     parameter L2_SET_COUNT = 256,
-    parameter L2_ENABLE = 0, // 0: no L2, L2_SET_COUNT is ignored
+    parameter L2_ENABLE = 1, // 0: no L2, L2_SET_COUNT is ignored
     parameter MEMORY_BASE_ADDR = 32'h2000_0000
 ) (
     input clk,

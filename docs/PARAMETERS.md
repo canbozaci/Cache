@@ -16,7 +16,7 @@ The cache now has width-clean RTL elaboration and scoreboard coverage for select
 | `L1_DATA_SET_COUNT` | `L1_SET_COUNT` | Number of data-side L1 sets. Must be a power of two. |
 | `L1_INSTR_SET_COUNT` | `L1_SET_COUNT` | Number of instruction-side L1 sets. Must be a power of two. |
 | `L2_SET_COUNT` | 256 | Number of L2 sets. Must be a power of two. |
-| `L2_ENABLE` | 0 | 1 adds the L2. This is the default on branch `soft-ip-cleanup`; on `with-l2` it is 1. The RTL is otherwise the same. |
+| `L2_ENABLE` | 1 | 0 builds the cache without L2; `L2_SET_COUNT` is then ignored. This is the default on branch `with-l2`; on `soft-ip-cleanup` it is 0. The RTL is otherwise the same. |
 | `MEMORY_BASE_ADDR` | `32'h2000_0000` | Native memory address base added to cache-local addresses. The default preserves the original low cache-local address bits. |
 
 The L1 and L2 way count is fixed at 2 in the current RTL.
