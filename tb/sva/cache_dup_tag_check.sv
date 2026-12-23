@@ -90,7 +90,11 @@ module cache_dup_tag_check (
     end
 
     if (cache_pkg::L2_ENABLE_P != 0) begin : g_l2
-        localparam int L2_W  = $bits(tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0]);
+        // Tag and valid bit. Not $bits of the array: a constant cannot refer into a
+        // generate block. The initial block checks it against the array instead.
+        localparam int L2_W = cache_pkg::ADDR_WIDTH_P - $clog2(cache_pkg::LINE_WIDTH_P / 8) - $clog2(cache_pkg::L2_SET_COUNT_P) + 1;
+        initial if ($bits(tb_top.dut.g_l2.cache_l2_inst.cache_l2_memory_way_0.cache_l2_memory_tag_valid_array_inst.ram_block[0]) != L2_W)
+            `uvm_fatal("DUP_TAG", "L2 tag width does not match the array")
         always @(posedge clk) if (rst_n) begin
             automatic int unsigned i2a = tb_top.dut.g_l2.cache_l2_inst.idx_input_p1;
             automatic int unsigned i2b = tb_top.dut.g_l2.cache_l2_inst.idx_input_p2;
